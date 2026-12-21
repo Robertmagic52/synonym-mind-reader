@@ -11,7 +11,6 @@ interface FakeGoogleViewProps {
   safariLaunchMode: SafariLaunchMode;
   triggeredSynonym?: string | null;
   onExitToHome: () => void;
-  onOpenSettings: () => void;
 }
 
 const TRENDING_SEARCHES = [
@@ -39,7 +38,6 @@ export function FakeGoogleView({
   safariLaunchMode,
   triggeredSynonym,
   onExitToHome,
-  onOpenSettings,
 }: FakeGoogleViewProps) {
   const [query, setQuery] = useState('');
   const [systemDark, setSystemDark] = useState(false);
@@ -72,13 +70,14 @@ export function FakeGoogleView({
     }, 600);
   };
 
-  const handleCornerDown = () => {
+  const handleCornerHoldStart = () => {
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
     longPressTimerRef.current = setTimeout(() => {
-      onOpenSettings();
-    }, 850);
+      onExitToHome();
+    }, 700);
   };
 
-  const handleCornerUp = () => {
+  const handleCornerHoldCancel = () => {
     if (longPressTimerRef.current) {
       clearTimeout(longPressTimerRef.current);
       longPressTimerRef.current = null;
@@ -158,14 +157,8 @@ export function FakeGoogleView({
             <path d="M6,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM12,20c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM6,20c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM6,14c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM12,14c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM16,6c0,1.1 0.9,2 2,2s2,-0.9 2,-2 -0.9,-2 -2,-2 -2,0.9 -2,2zM12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM18,14c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM18,20c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2z" />
           </svg>
 
-          {/* Profile Avatar (Secret long-press for Settings) */}
-          <div
-            onPointerDown={handleCornerDown}
-            onPointerUp={handleCornerUp}
-            onPointerCancel={handleCornerUp}
-            onPointerLeave={handleCornerUp}
-            className="w-8 h-8 rounded-full bg-[#1a73e8] text-white flex items-center justify-center text-sm font-medium select-none"
-          >
+          {/* Profile Avatar */}
+          <div className="w-8 h-8 rounded-full bg-[#1a73e8] text-white flex items-center justify-center text-sm font-medium select-none">
             R
           </div>
         </div>
@@ -347,10 +340,24 @@ export function FakeGoogleView({
         </div>
       </footer>
 
+      {/* Hold any corner (700ms) to return to Home Screen */}
+      {(['top-0 left-0', 'top-0 right-0', 'bottom-0 left-0', 'bottom-0 right-0'] as const).map(
+        (pos) => (
+          <div
+            key={pos}
+            onPointerDown={handleCornerHoldStart}
+            onPointerUp={handleCornerHoldCancel}
+            onPointerCancel={handleCornerHoldCancel}
+            onPointerLeave={handleCornerHoldCancel}
+            className={`absolute ${pos} w-16 h-16 z-30`}
+          />
+        )
+      )}
+
       {/* Subtle 3px performer status dot (optional, bottom-left) */}
       {stealthDot && (
         <div
-          className={`absolute bottom-2 left-2 w-[3px] h-[3px] rounded-full transition-colors duration-200 ${dotColor}`}
+          className={`absolute bottom-2 left-2 w-[3px] h-[3px] rounded-full transition-colors duration-200 pointer-events-none z-40 ${dotColor}`}
         />
       )}
     </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AppSettings,
   loadSettings,
@@ -28,6 +28,8 @@ export default function Page() {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const [mode, setMode] = useState<AppMode>('homescreen');
   const [triggeredSynonym, setTriggeredSynonym] = useState<string | null>(null);
+  const twoFingerStartYRef = useRef<number | null>(null);
+  const twoFingerFiredRef = useRef<boolean>(false);
 
   // Sync Safari theme-color cleanly per view
   useEffect(() => {
@@ -119,6 +121,42 @@ export default function Page() {
     setMode('settings');
   }, [stopListening]);
 
+  // Two-finger swipe down anywhere (on Home Screen or Fake Google) opens Settings
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      twoFingerStartYRef.current =
+        (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      twoFingerFiredRef.current = false;
+    } else {
+      twoFingerStartYRef.current = null;
+    }
+  }, []);
+
+  const handleTouchMove = useCallback(
+    (e: React.TouchEvent) => {
+      if (
+        e.touches.length === 2 &&
+        twoFingerStartYRef.current !== null &&
+        !twoFingerFiredRef.current
+      ) {
+        const currentY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        if (currentY - twoFingerStartYRef.current >= 70) {
+          twoFingerFiredRef.current = true;
+          twoFingerStartYRef.current = null;
+          handleOpenSettings();
+        }
+      }
+    },
+    [handleOpenSettings]
+  );
+
+  const handleTouchEnd = useCallback((e: React.TouchEvent) => {
+    if (e.touches.length < 2) {
+      twoFingerStartYRef.current = null;
+      twoFingerFiredRef.current = false;
+    }
+  }, []);
+
   if (!hydrated) {
     return <div className="pwa-fullbleed bg-black" />;
   }
@@ -135,23 +173,38 @@ export default function Page() {
 
   if (mode === 'google') {
     return (
-      <FakeGoogleView
-        micStatus={status}
-        stealthDot={settings.stealthDot}
-        googleTheme={settings.googleTheme}
-        safariLaunchMode={settings.safariLaunchMode}
-        triggeredSynonym={triggeredSynonym}
-        onExitToHome={handleExitToHome}
-        onOpenSettings={handleOpenSettings}
-      />
+      <div
+        className="pwa-fullbleed"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchEnd}
+      >
+        <FakeGoogleView
+          micStatus={status}
+          stealthDot={settings.stealthDot}
+          googleTheme={settings.googleTheme}
+          safariLaunchMode={settings.safariLaunchMode}
+          triggeredSynonym={triggeredSynonym}
+          onExitToHome={handleExitToHome}
+        />
+      </div>
     );
   }
 
   return (
-    <HomeScreenView
-      settings={settings}
-      onLaunchGoogle={handleLaunchGoogle}
-      onOpenSettings={handleOpenSettings}
-    />
+    <div
+      className="pwa-fullbleed"
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
+    >
+      <HomeScreenView
+        settings={settings}
+        onLaunchGoogle={handleLaunchGoogle}
+        onOpenSettings={handleOpenSettings}
+      />
+    </div>
   );
 }

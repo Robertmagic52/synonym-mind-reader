@@ -558,7 +558,7 @@ export function SettingsView({ settings, onChange, onDone }: SettingsViewProps) 
         </button>
 
         <p className="text-[11px] text-center text-zinc-500 pb-4">
-          Tip: Triple-tap or long-press the top-right corner on the Home Screen or Fake Google to return here.
+          Gestures: Two-finger swipe down anywhere opens Settings. Hold any corner on Fake Google to return to the Home Screen.
         </p>
       </div>
     </div>
