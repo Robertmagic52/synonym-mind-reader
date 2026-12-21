@@ -7,10 +7,13 @@ import { MicStatus } from '@/lib/useSpeechTrigger';
 interface FakeGoogleViewProps {
   micStatus: MicStatus;
   stealthDot: boolean;
+  debugOverlay?: boolean;
+  debugInfo?: string;
   googleTheme: GoogleThemeMode;
   safariLaunchMode: SafariLaunchMode;
   keyboardMicMode: boolean;
-  onFocusKeyboardMic?: () => void;
+  dictationInputRef?: React.RefObject<HTMLInputElement | null>;
+  onDictationValue?: (value: string) => void;
   triggeredSynonym?: string | null;
   onExitToHome: () => void;
 }
@@ -36,10 +39,13 @@ export function buildSafariSearchUrl(
 export function FakeGoogleView({
   micStatus,
   stealthDot,
+  debugOverlay,
+  debugInfo,
   googleTheme,
   safariLaunchMode,
   keyboardMicMode,
-  onFocusKeyboardMic,
+  dictationInputRef,
+  onDictationValue,
   triggeredSynonym,
   onExitToHome,
 }: FakeGoogleViewProps) {
@@ -222,23 +228,39 @@ export function FakeGoogleView({
           >
             <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
           </svg>
-          <input
-            type="search"
-            value={displayQuery}
-            readOnly={keyboardMicMode}
-            onClick={() => {
-              if (keyboardMicMode && onFocusKeyboardMic) {
-                onFocusKeyboardMic();
-              }
-            }}
-            onChange={(e) => {
-              if (!keyboardMicMode) setQuery(e.target.value);
-            }}
-            aria-label="Search"
-            className={`flex-1 bg-transparent text-[16px] focus:outline-none select-text ${
-              isDark ? 'text-[#e8eaed]' : 'text-[#202124]'
-            }`}
-          />
+          {keyboardMicMode ? (
+            <input
+              ref={dictationInputRef}
+              type="text"
+              inputMode="text"
+              enterKeyHint="search"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-label="Search"
+              onInput={(e) => onDictationValue?.(e.currentTarget.value)}
+              onCompositionUpdate={(e) => onDictationValue?.(e.currentTarget.value)}
+              onCompositionEnd={(e) => onDictationValue?.(e.currentTarget.value)}
+              className={`flex-1 bg-transparent text-[16px] focus:outline-none select-text ${
+                triggeredSynonym
+                  ? isDark
+                    ? 'text-[#e8eaed]'
+                    : 'text-[#202124]'
+                  : 'text-transparent caret-transparent'
+              }`}
+            />
+          ) : (
+            <input
+              type="search"
+              value={displayQuery}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search"
+              className={`flex-1 bg-transparent text-[16px] focus:outline-none select-text ${
+                isDark ? 'text-[#e8eaed]' : 'text-[#202124]'
+              }`}
+            />
+          )}
           {/* Google Mic Icon */}
           <svg className="w-[22px] h-[22px] shrink-0" viewBox="0 0 24 24">
             <path
@@ -364,6 +386,13 @@ export function FakeGoogleView({
             className={`absolute ${pos} w-16 h-16 z-30`}
           />
         )
+      )}
+
+      {/* Optional Debug Transcript Readout (for testing) */}
+      {debugOverlay && (
+        <div className="absolute bottom-3 left-3 right-3 z-40 rounded-lg bg-black/85 text-emerald-300 text-[11px] font-mono px-2.5 py-1.5 pointer-events-none truncate">
+          {debugInfo || `status: ${micStatus}`}
+        </div>
       )}
 
       {/* Subtle 3px performer status dot (optional, bottom-left) */}

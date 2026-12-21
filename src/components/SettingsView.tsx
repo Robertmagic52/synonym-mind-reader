@@ -444,6 +444,16 @@ export function SettingsView({ settings, onChange, onDone }: SettingsViewProps) 
               className="w-4 h-4 accent-blue-500"
             />
           </label>
+
+          <label className="flex items-center justify-between text-sm">
+            <span>Debug transcript bar (for testing)</span>
+            <input
+              type="checkbox"
+              checked={settings.debugOverlay}
+              onChange={(e) => update({ debugOverlay: e.target.checked })}
+              className="w-4 h-4 accent-blue-500"
+            />
+          </label>
         </section>
 
         {/* 4. Output & Inject */}

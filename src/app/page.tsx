@@ -34,8 +34,9 @@ export default function Page() {
   const [mode, setMode] = useState<AppMode>('homescreen');
   const [triggeredSynonym, setTriggeredSynonym] = useState<string | null>(null);
   const [keyboardStatus, setKeyboardStatus] = useState<MicStatus>('idle');
+  const [debugHeard, setDebugHeard] = useState<string>('');
 
-  const keyboardInputRef = useRef<HTMLInputElement | null>(null);
+  const dictationInputRef = useRef<HTMLInputElement | null>(null);
   const keyboardTriggeredRef = useRef<boolean>(false);
   const twoFingerStartYRef = useRef<number | null>(null);
   const twoFingerFiredRef = useRef<boolean>(false);
@@ -87,6 +88,10 @@ export default function Page() {
       if (!synonym) return;
 
       setTriggeredSynonym(synonym);
+      setDebugHeard(`FIRED: "${capturedText}" -> "${synonym}"`);
+      if (dictationInputRef.current) {
+        dictationInputRef.current.value = synonym;
+      }
 
       if (settings.injectEnabled && settings.injectId.trim()) {
         fetch('/api/inject', {
@@ -104,16 +109,23 @@ export default function Page() {
       }
 
       if (settings.openInSafari) {
-        window.location.href = buildSafariSearchUrl(
-          synonym,
-          settings.safariLaunchMode
-        );
+        const primaryUrl = buildSafariSearchUrl(synonym, settings.safariLaunchMode);
+        window.location.href = primaryUrl;
+
+        // If x-safari-https:// is blocked by iOS in an async callback, fall back to https://
+        if (settings.safariLaunchMode === 'x-safari') {
+          setTimeout(() => {
+            if (document.visibilityState === 'visible') {
+              window.location.href = buildSafariSearchUrl(synonym, 'https');
+            }
+          }, 500);
+        }
       }
     },
     [settings]
   );
 
-  const { status, startListening, stopListening } = useSpeechTrigger({
+  const { status, lastTranscript, startListening, stopListening } = useSpeechTrigger({
     startWord: settings.startWord,
     endWord: settings.endWord,
     countdownSeconds: settings.countdownSeconds,
@@ -122,10 +134,11 @@ export default function Page() {
     onTrigger: handleTrigger,
   });
 
-  // Check dictated text from the uncontrolled native iOS input
+  // Check dictated text from the real uncontrolled <input> inside FakeGoogleView
   const checkDictationValue = useCallback(
     (rawText: string) => {
       if (keyboardTriggeredRef.current || mode !== 'google') return;
+      setDebugHeard(rawText);
       if (!rawText) return;
 
       const captured = extractBetweenTriggers(
@@ -136,10 +149,7 @@ export default function Page() {
       if (captured) {
         keyboardTriggeredRef.current = true;
         setKeyboardStatus('triggered');
-        if (keyboardInputRef.current) {
-          keyboardInputRef.current.blur();
-          keyboardInputRef.current.value = '';
-        }
+        dictationInputRef.current?.blur();
         handleTrigger(captured);
         return;
       }
@@ -153,32 +163,26 @@ export default function Page() {
     [mode, settings.startWord, settings.endWord, handleTrigger]
   );
 
-  // Poll el.value every 150ms while in keyboard-mic mode so iOS IME dictation is NEVER missed
+  // Poll el.value every 120ms while in keyboard-mic mode so iOS IME dictation is NEVER missed
   useEffect(() => {
     if (mode !== 'google' || settings.micInputMode !== 'keyboard-mic') return;
     const id = setInterval(() => {
-      const val = keyboardInputRef.current?.value;
+      const val = dictationInputRef.current?.value;
       if (val) checkDictationValue(val);
-    }, 150);
+    }, 120);
     return () => clearInterval(id);
   }, [mode, settings.micInputMode, checkDictationValue]);
 
-  const focusKeyboardMic = useCallback(() => {
-    const el = keyboardInputRef.current;
-    if (el) {
-      el.focus();
-    }
-  }, []);
-
   const handleLaunchGoogle = useCallback(() => {
     setTriggeredSynonym(null);
+    setDebugHeard('');
     if (settings.micInputMode === 'keyboard-mic') {
       keyboardTriggeredRef.current = false;
       setKeyboardStatus('listening');
-      const el = keyboardInputRef.current;
+      const el = dictationInputRef.current;
       if (el) {
         el.value = '';
-        // Focus synchronously inside the tap handler; input stays mounted across mode switch
+        // Real input inside FakeGoogleView is already mounted on-screen beneath HomeScreenView
         el.focus();
       }
     } else {
@@ -189,23 +193,25 @@ export default function Page() {
 
   const handleExitToHome = useCallback(() => {
     stopListening();
-    if (keyboardInputRef.current) {
-      keyboardInputRef.current.blur();
-      keyboardInputRef.current.value = '';
+    if (dictationInputRef.current) {
+      dictationInputRef.current.blur();
+      dictationInputRef.current.value = '';
     }
     setKeyboardStatus('idle');
     setTriggeredSynonym(null);
+    setDebugHeard('');
     setMode('homescreen');
   }, [stopListening]);
 
   const handleOpenSettings = useCallback(() => {
     stopListening();
-    if (keyboardInputRef.current) {
-      keyboardInputRef.current.blur();
-      keyboardInputRef.current.value = '';
+    if (dictationInputRef.current) {
+      dictationInputRef.current.blur();
+      dictationInputRef.current.value = '';
     }
     setKeyboardStatus('idle');
     setTriggeredSynonym(null);
+    setDebugHeard('');
     setMode('settings');
   }, [stopListening]);
 
@@ -249,9 +255,11 @@ export default function Page() {
     return <div className="pwa-fullbleed bg-black" />;
   }
 
-  const activeMicStatus =
-    settings.micInputMode === 'keyboard-mic' ? keyboardStatus : status;
   const isKeyboardMode = settings.micInputMode === 'keyboard-mic';
+  const activeMicStatus = isKeyboardMode ? keyboardStatus : status;
+  const liveDebugText = isKeyboardMode
+    ? `[kb:${activeMicStatus}] ${debugHeard || '(tap search bar -> keyboard mic)'}`
+    : `[web:${activeMicStatus}] ${lastTranscript || '(listening...)'}`;
 
   return (
     <div
@@ -261,72 +269,42 @@ export default function Page() {
       onTouchEnd={mode !== 'settings' ? handleTouchEnd : undefined}
       onTouchCancel={mode !== 'settings' ? handleTouchEnd : undefined}
     >
-      {/* Persistent uncontrolled input so iOS focus & keyboard dictation NEVER drop across view switches */}
-      {isKeyboardMode && (
-        <input
-          ref={keyboardInputRef}
-          type="text"
-          inputMode="text"
-          enterKeyHint="search"
-          aria-hidden="true"
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          onInput={(e) => checkDictationValue(e.currentTarget.value)}
-          onCompositionUpdate={(e) => checkDictationValue(e.currentTarget.value)}
-          onCompositionEnd={(e) => checkDictationValue(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              checkDictationValue(e.currentTarget.value);
-            }
-          }}
-          style={{
-            position: 'fixed',
-            top: mode === 'google' ? '145px' : '-100px',
-            left: '10%',
-            width: '80%',
-            height: '44px',
-            fontSize: '16px',
-            color: 'transparent',
-            caretColor: 'transparent',
-            background: 'transparent',
-            border: 0,
-            outline: 'none',
-            zIndex: mode === 'google' ? 25 : -1,
-            pointerEvents: mode === 'google' ? 'auto' : 'none',
-          }}
-        />
-      )}
-
-      {mode === 'settings' && (
+      {mode === 'settings' ? (
         <SettingsView
           settings={settings}
           onChange={handleSettingsChange}
           onDone={() => setMode('homescreen')}
         />
-      )}
+      ) : (
+        <>
+          {/* Keep FakeGoogleView mounted underneath HomeScreenView so its real search <input>
+              is always on-screen and can receive synchronous .focus() on iOS */}
+          <div className="pwa-fullbleed z-10">
+            <FakeGoogleView
+              micStatus={activeMicStatus}
+              stealthDot={settings.stealthDot}
+              debugOverlay={settings.debugOverlay}
+              debugInfo={liveDebugText}
+              googleTheme={settings.googleTheme}
+              safariLaunchMode={settings.safariLaunchMode}
+              keyboardMicMode={isKeyboardMode}
+              dictationInputRef={dictationInputRef}
+              onDictationValue={checkDictationValue}
+              triggeredSynonym={triggeredSynonym}
+              onExitToHome={handleExitToHome}
+            />
+          </div>
 
-      {mode === 'google' && (
-        <FakeGoogleView
-          micStatus={activeMicStatus}
-          stealthDot={settings.stealthDot}
-          googleTheme={settings.googleTheme}
-          safariLaunchMode={settings.safariLaunchMode}
-          keyboardMicMode={isKeyboardMode}
-          onFocusKeyboardMic={focusKeyboardMic}
-          triggeredSynonym={triggeredSynonym}
-          onExitToHome={handleExitToHome}
-        />
-      )}
-
-      {mode === 'homescreen' && (
-        <HomeScreenView
-          settings={settings}
-          onLaunchGoogle={handleLaunchGoogle}
-          onOpenSettings={handleOpenSettings}
-        />
+          {mode === 'homescreen' && (
+            <div className="pwa-fullbleed z-20">
+              <HomeScreenView
+                settings={settings}
+                onLaunchGoogle={handleLaunchGoogle}
+                onOpenSettings={handleOpenSettings}
+              />
+            </div>
+          )}
+        </>
       )}
     </div>
   );

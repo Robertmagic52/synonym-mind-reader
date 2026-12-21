@@ -313,32 +313,53 @@ export async function findNaturalSynonym(rawTarget: string): Promise<{
   };
 }
 
+function findSubsequenceIndex(
+  haystack: string[],
+  needle: string[],
+  fromIndex = 0
+): number {
+  if (needle.length === 0 || haystack.length < needle.length) return -1;
+  outer: for (let i = fromIndex; i <= haystack.length - needle.length; i++) {
+    for (let j = 0; j < needle.length; j++) {
+      if (haystack[i + j] !== needle[j]) continue outer;
+    }
+    return i;
+  }
+  return -1;
+}
+
 /**
- * Watches a live transcript for `<startWord> <captured...> <endWord>`.
- * Returns the captured text between the two trigger words, or null if not yet complete.
+ * Watches a live transcript for `<startPhrase> <captured...> <endPhrase>`.
+ * Supports both single-word and multi-word start/end triggers.
  */
 export function extractBetweenTriggers(
   transcript: string,
   startWord: string,
   endWord: string
 ): string | null {
-  const normTranscript = cleanWord(transcript);
-  const normStart = cleanWord(startWord).split(/\s+/)[0];
-  const normEnd = cleanWord(endWord).split(/\s+/)[0];
+  const words = cleanWord(transcript).split(/\s+/).filter(Boolean);
+  const startTokens = cleanWord(startWord).split(/\s+/).filter(Boolean);
+  const endTokens = cleanWord(endWord).split(/\s+/).filter(Boolean);
 
-  if (!normTranscript || !normStart || !normEnd) return null;
+  if (!words.length || !startTokens.length || !endTokens.length) return null;
 
-  const words = normTranscript.split(/\s+/).filter(Boolean);
-  if (words.length < 3) return null;
-
-  // Scan from the latest startWord forward to the first matching endWord after it
-  for (let i = words.length - 1; i >= 0; i--) {
-    if (words[i] === normStart) {
-      const endIdx = words.indexOf(normEnd, i + 2);
-      if (endIdx !== -1) {
-        const captured = words.slice(i + 1, endIdx).join(' ').trim();
-        if (captured) return captured;
+  // Scan from the latest startTokens occurrence forward to the first matching endTokens after it
+  for (let i = words.length - startTokens.length; i >= 0; i--) {
+    let matchesStart = true;
+    for (let j = 0; j < startTokens.length; j++) {
+      if (words[i + j] !== startTokens[j]) {
+        matchesStart = false;
+        break;
       }
+    }
+    if (!matchesStart) continue;
+
+    const afterStart = i + startTokens.length;
+    // Require at least 1 word between start and end
+    const endIdx = findSubsequenceIndex(words, endTokens, afterStart + 1);
+    if (endIdx !== -1) {
+      const captured = words.slice(afterStart, endIdx).join(' ').trim();
+      if (captured) return captured;
     }
   }
 
@@ -346,8 +367,7 @@ export function extractBetweenTriggers(
 }
 
 /**
- * Checks if the start trigger word has been heard without an end trigger yet
- * (useful for subtle performer status feedback).
+ * Checks if the start trigger phrase has been heard without an end trigger yet.
  */
 export function hasPendingStartTrigger(
   transcript: string,
@@ -355,14 +375,24 @@ export function hasPendingStartTrigger(
   endWord: string
 ): boolean {
   const words = cleanWord(transcript).split(/\s+/).filter(Boolean);
-  const normStart = cleanWord(startWord).split(/\s+/)[0];
-  const normEnd = cleanWord(endWord).split(/\s+/)[0];
-  if (!normStart || !normEnd) return false;
+  const startTokens = cleanWord(startWord).split(/\s+/).filter(Boolean);
+  const endTokens = cleanWord(endWord).split(/\s+/).filter(Boolean);
+  if (!words.length || !startTokens.length || !endTokens.length) return false;
 
-  const lastStart = words.lastIndexOf(normStart);
-  if (lastStart === -1) return false;
-  const endAfter = words.indexOf(normEnd, lastStart + 1);
-  return endAfter === -1;
+  for (let i = words.length - startTokens.length; i >= 0; i--) {
+    let matchesStart = true;
+    for (let j = 0; j < startTokens.length; j++) {
+      if (words[i + j] !== startTokens[j]) {
+        matchesStart = false;
+        break;
+      }
+    }
+    if (matchesStart) {
+      const endIdx = findSubsequenceIndex(words, endTokens, i + startTokens.length);
+      return endIdx === -1;
+    }
+  }
+  return false;
 }
 
 export const DICTIONARY_WORD_COUNT =

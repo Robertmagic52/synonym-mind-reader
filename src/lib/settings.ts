@@ -31,6 +31,7 @@ export interface AppSettings {
   injectId: string;
   injectFormat: InjectFormat;
   stealthDot: boolean;
+  debugOverlay: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -55,6 +56,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   injectId: '19470',
   injectFormat: 'get-value',
   stealthDot: true,
+  debugOverlay: false,
 };
 
 const STORAGE_KEY = 'synonym_mind_reader_settings_v1';
