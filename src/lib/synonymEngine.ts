@@ -76,6 +76,25 @@ const CURATED_OVERRIDES: Record<string, string[]> = {
   beer: ['ale', 'lager', 'brew'],
   food: ['cuisine', 'meal', 'feast'],
   candy: ['sweets', 'confection', 'caramel'],
+  flapjack: ['pancake', 'waffle', 'crepe'],
+  pancake: ['waffle', 'flapjack', 'crepe'],
+  waffle: ['pancake', 'crepe', 'toast'],
+  donut: ['pastry', 'bagel', 'muffin'],
+  doughnut: ['pastry', 'bagel', 'muffin'],
+  bagel: ['muffin', 'croissant', 'roll'],
+  muffin: ['cupcake', 'scone', 'pastry'],
+  cookie: ['biscuit', 'brownie', 'pastry'],
+  brownie: ['fudge', 'cookie', 'cake'],
+  sandwich: ['sub', 'panini', 'wrap'],
+  taco: ['burrito', 'quesadilla', 'nachos'],
+  pasta: ['spaghetti', 'noodles', 'macaroni'],
+  steak: ['beef', 'filet', 'ribeye'],
+  salad: ['greens', 'lettuce', 'coleslaw'],
+  soup: ['broth', 'stew', 'chowder'],
+  popcorn: ['snack', 'kernels', 'chips'],
+  pretzel: ['cracker', 'snack', 'breadstick'],
+  soda: ['cola', 'pop', 'sparkling'],
+  juice: ['cider', 'nectar', 'lemonade'],
   // Everyday Objects & Tech (noun/object senses prioritized)
   remote: ['controller', 'clicker', 'transmitter'],
   controller: ['remote', 'gamepad', 'joystick'],
@@ -344,18 +363,22 @@ export async function findNaturalSynonym(rawTarget: string): Promise<{
     };
   }
 
-  // Fast online fallback (650ms timeout): prefer noun/object synonyms (md=p -> tag 'n')
+  // Fast online fallback (650ms timeout): prefer common everyday noun synonyms (md=pf)
   for (const param of ['rel_syn', 'ml'] as const) {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 650);
       const res = await fetch(
-        `https://api.datamuse.com/words?${param}=${encodeURIComponent(target)}&md=p&max=12`,
+        `https://api.datamuse.com/words?${param}=${encodeURIComponent(target)}&md=pf&max=15`,
         { signal: controller.signal }
       );
       clearTimeout(timer);
       if (res.ok) {
         const data = (await res.json()) as Array<{ word: string; tags?: string[] }>;
+        const getFreq = (tags?: string[]) => {
+          const fTag = tags?.find((t) => t.startsWith('f:'));
+          return fTag ? parseFloat(fTag.slice(2)) || 0 : 0;
+        };
         const cleanEntries = data.filter((d) => {
           const w = d.word.toLowerCase().trim();
           return (
@@ -365,13 +388,15 @@ export async function findNaturalSynonym(rawTarget: string): Promise<{
             !target.includes(w)
           );
         });
-        // Prioritize nouns so objects stay objects (never adjectives/verbs)
-        const nounFirst = [
-          ...cleanEntries.filter((d) => d.tags?.includes('n')),
-          ...cleanEntries.filter((d) => !d.tags?.includes('n')),
-        ];
+        // Sort by noun first, then highest spoken/written frequency (kills obscure words like "battercake")
+        cleanEntries.sort((a, b) => {
+          const aNoun = a.tags?.includes('n') ? 1 : 0;
+          const bNoun = b.tags?.includes('n') ? 1 : 0;
+          if (aNoun !== bNoun) return bNoun - aNoun;
+          return getFreq(b.tags) - getFreq(a.tags);
+        });
         const valid = Array.from(
-          new Set(nounFirst.map((d) => d.word.toLowerCase().trim()))
+          new Set(cleanEntries.map((d) => d.word.toLowerCase().trim()))
         ).slice(0, 5);
         if (valid.length > 0) {
           return {
