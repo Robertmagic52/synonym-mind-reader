@@ -88,11 +88,7 @@ export default function Page() {
       const { synonym } = await findNaturalSynonym(capturedText);
       if (!synonym) return;
 
-      setTriggeredSynonym(synonym);
       setDebugHeard(`FIRED: "${capturedText}" -> "${synonym}"`);
-      if (dictationInputRef.current) {
-        dictationInputRef.current.value = synonym;
-      }
 
       if (settings.injectEnabled && settings.injectId.trim()) {
         fetch('/api/inject', {
@@ -110,16 +106,18 @@ export default function Page() {
       }
 
       if (settings.openInSafari) {
-        const primaryUrl = buildSafariSearchUrl(synonym, settings.safariLaunchMode);
-        window.location.href = primaryUrl;
-
-        // If x-safari-https:// is blocked by iOS in an async callback, fall back to https://
-        if (settings.safariLaunchMode === 'x-safari') {
-          setTimeout(() => {
-            if (document.visibilityState === 'visible') {
-              window.location.href = buildSafariSearchUrl(synonym, 'https');
-            }
-          }, 500);
+        setTriggeredSynonym(synonym);
+        if (dictationInputRef.current) {
+          dictationInputRef.current.value = synonym;
+        }
+        window.location.href = buildSafariSearchUrl(
+          synonym,
+          settings.safariLaunchMode
+        );
+      } else {
+        // Inject-only mode: keep the app completely clean and never navigate
+        if (dictationInputRef.current) {
+          dictationInputRef.current.value = '';
         }
       }
     },
