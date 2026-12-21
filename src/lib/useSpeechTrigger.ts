@@ -75,6 +75,8 @@ export function useSpeechTrigger({
   const activeRef = useRef<boolean>(false);
   const armedRef = useRef<boolean>(false);
   const triggeredRef = useRef<boolean>(false);
+  const rollingBufferRef = useRef<string>('');
+  const currentSessionRef = useRef<string>('');
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -154,6 +156,8 @@ export function useSpeechTrigger({
 
     activeRef.current = true;
     triggeredRef.current = false;
+    rollingBufferRef.current = '';
+    currentSessionRef.current = '';
     setErrorMsg(null);
     setLastTranscript('');
 
@@ -199,17 +203,18 @@ export function useSpeechTrigger({
         // Ignore speech during silent countdown
         if (!armedRef.current) return;
 
-        let full = '';
+        let sessionText = '';
         for (let i = 0; i < event.results.length; i++) {
-          full += event.results[i][0].transcript + ' ';
+          sessionText += event.results[i][0].transcript + ' ';
         }
-        const trimmed = full.trim();
-        setLastTranscript(trimmed);
+        currentSessionRef.current = sessionText.trim();
+        const combined = `${rollingBufferRef.current} ${currentSessionRef.current}`.trim();
+        setLastTranscript(combined);
 
         const { startWord: sw, endWord: ew, stopMicOnTrigger: stopOnHit, onTrigger: cb } =
           optionsRef.current;
 
-        const captured = extractBetweenTriggers(trimmed, sw, ew);
+        const captured = extractBetweenTriggers(combined, sw, ew);
         if (captured) {
           triggeredRef.current = true;
           setStatus('triggered');
@@ -227,7 +232,7 @@ export function useSpeechTrigger({
           return;
         }
 
-        if (hasPendingStartTrigger(trimmed, sw, ew)) {
+        if (hasPendingStartTrigger(combined, sw, ew)) {
           setStatus('pending_end');
         } else {
           setStatus('listening');
@@ -246,6 +251,16 @@ export function useSpeechTrigger({
 
       rec.onend = () => {
         if (!activeRef.current || triggeredRef.current) return;
+        // Preserve recent spoken words across iOS Safari auto-restarts
+        if (currentSessionRef.current) {
+          const merged = `${rollingBufferRef.current} ${currentSessionRef.current}`
+            .trim()
+            .split(/\s+/)
+            .slice(-30)
+            .join(' ');
+          rollingBufferRef.current = merged;
+          currentSessionRef.current = '';
+        }
         if (optionsRef.current.constantMonitoring) {
           restartTimerRef.current = setTimeout(() => {
             spawnRecognizer();

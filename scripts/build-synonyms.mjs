@@ -27,13 +27,36 @@ const rankedWords = Array.from(freqMap.entries())
 const topWords = rankedWords.slice(0, 15000);
 const commonSet = new Set(rankedWords.slice(0, 10000));
 
+// Exclude slang, profanity, and ultra-generic words that produce awkward mentalism reveals
+const BLOCKED_SYNONYMS = new Set([
+  'coke', 'blow', 'crank', 'dope', 'weed', 'meth', 'shit', 'fuck', 'damn', 'hell', 'ass',
+  'bitch', 'bastard', 'crap', 'dick', 'cock', 'pussy', 'slut', 'whore', 'dame', 'chick',
+  'skirt', 'doll', 'boo', 'frank', 'heel', 'potter', 'rascal', 'trash', 'cheat', 'person',
+  'someone', 'somebody', 'human', 'individual', 'thing', 'stuff', 'lots', 'tons', 'dozens',
+  'scores', 'loads', 'much', 'many', 'very', 'good', 'bad', 'make', 'made', 'take', 'took',
+  'give', 'gave', 'have', 'been', 'being', 'this', 'that', 'with', 'from', 'into', 'over',
+  'under', 'down', 'back', 'just', 'only', 'even', 'also', 'well', 'more', 'most', 'some',
+  'such', 'each', 'both', 'here', 'there', 'when', 'where', 'what', 'which', 'while',
+  'dough', 'scratch', 'bread', 'sugar', 'medicine', 'punishment', 'penalty', 'fiddle',
+  'sully', 'corrupt', 'spend', 'pass', 'don', 'lid', 'fix', 'hot', 'word', 'hold', 'run',
+  'fall', 'move', 'land', 'earth', 'ground', 'bank', 'field', 'plate', 'case', 'scale',
+  'part', 'office', 'position', 'place', 'state', 'county', 'ward', 'period', 'check',
+  'follow', 'see', 'take', 'prepare', 'develop', 'train', 'school', 'act', 'actor', 'player',
+]);
+
 // Helper to get clean single-word candidates from thesaurus and moby
 function getRawSynonyms(word) {
   const thList = thesaurus.find(word) || [];
   const thClean = [];
   for (const raw of thList) {
     const w = raw.toLowerCase().trim();
-    if (w !== word && /^[a-z]{3,14}$/.test(w) && !w.includes(word) && !word.includes(w)) {
+    if (
+      w !== word &&
+      !BLOCKED_SYNONYMS.has(w) &&
+      /^[a-z]{3,14}$/.test(w) &&
+      !w.includes(word) &&
+      !word.includes(w)
+    ) {
       thClean.push(w);
     }
   }
@@ -44,7 +67,13 @@ function getRawSynonyms(word) {
     const mList = moby.search(word) || [];
     for (const raw of mList) {
       const w = raw.toLowerCase().trim();
-      if (w !== word && /^[a-z]{3,14}$/.test(w) && !w.includes(word) && !word.includes(w)) {
+      if (
+        w !== word &&
+        !BLOCKED_SYNONYMS.has(w) &&
+        /^[a-z]{3,14}$/.test(w) &&
+        !w.includes(word) &&
+        !word.includes(w)
+      ) {
         mobyClean.push(w);
       }
     }

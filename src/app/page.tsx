@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   AppSettings,
   loadSettings,
@@ -24,6 +24,22 @@ export default function Page() {
   );
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const [mode, setMode] = useState<AppMode>('homescreen');
+  const [triggeredSynonym, setTriggeredSynonym] = useState<string | null>(null);
+
+  // Sync Safari theme-color cleanly per view so there is never a mismatched dark top bar
+  useEffect(() => {
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (mode === 'homescreen') {
+      if (meta) meta.remove();
+      return;
+    }
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      document.head.appendChild(meta);
+    }
+    meta.content = mode === 'google' ? '#ffffff' : '#09090b';
+  }, [mode]);
 
   const handleSettingsChange = useCallback((next: AppSettings) => {
     setSettings(next);
@@ -34,6 +50,8 @@ export default function Page() {
     async (capturedText: string) => {
       const { synonym } = await findNaturalSynonym(capturedText);
       if (!synonym) return;
+
+      setTriggeredSynonym(synonym);
 
       if (settings.injectEnabled && settings.injectId.trim()) {
         // Use keepalive so the request finishes even if Safari immediately navigates
@@ -52,12 +70,12 @@ export default function Page() {
       }
 
       if (settings.openInSafari) {
-        // Small 60ms yield allows keepalive fetch to queue before navigation
+        // Brief yield allows keepalive fetch to queue & search bar to show synonym cleanly
         setTimeout(() => {
           window.location.href = `https://www.google.com/search?q=${encodeURIComponent(
             synonym
           )}`;
-        }, 60);
+        }, 120);
       }
     },
     [settings]
@@ -73,6 +91,7 @@ export default function Page() {
   });
 
   const handleLaunchGoogle = useCallback(() => {
+    setTriggeredSynonym(null);
     // Must be called synchronously inside the user tap for iOS Safari mic permission
     startListening();
     setMode('google');
@@ -80,11 +99,13 @@ export default function Page() {
 
   const handleExitToHome = useCallback(() => {
     stopListening();
+    setTriggeredSynonym(null);
     setMode('homescreen');
   }, [stopListening]);
 
   const handleOpenSettings = useCallback(() => {
     stopListening();
+    setTriggeredSynonym(null);
     setMode('settings');
   }, [stopListening]);
 
@@ -107,6 +128,7 @@ export default function Page() {
       <FakeGoogleView
         micStatus={status}
         stealthDot={settings.stealthDot}
+        triggeredSynonym={triggeredSynonym}
         onExitToHome={handleExitToHome}
         onOpenSettings={handleOpenSettings}
       />
