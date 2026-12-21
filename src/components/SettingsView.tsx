@@ -6,6 +6,7 @@ import {
   compressImageFile,
   GoogleThemeMode,
   InjectFormat,
+  MicInputMode,
   SafariLaunchMode,
   sampleTopStripColor,
 } from '@/lib/settings';
@@ -370,46 +371,69 @@ export function SettingsView({ settings, onChange, onDone }: SettingsViewProps) 
           </div>
 
           <label className="block space-y-1">
-            <div className="flex justify-between text-xs">
-              <span className="text-zinc-300">Countdown before arming</span>
-              <span className="text-blue-400 font-medium">
-                {settings.countdownSeconds === 0
-                  ? 'Instant (0s)'
-                  : `${settings.countdownSeconds}s`}
-              </span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={20}
-              value={settings.countdownSeconds}
-              onChange={(e) => update({ countdownSeconds: Number(e.target.value) })}
-              className="w-full accent-blue-500"
-            />
+            <span className="text-xs text-zinc-400">Speech Input Mode</span>
+            <select
+              value={settings.micInputMode}
+              onChange={(e) =>
+                update({ micInputMode: e.target.value as MicInputMode })
+              }
+              className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm focus:outline-none focus:border-blue-500"
+            >
+              <option value="web-speech">Web Speech (Auto Mic)</option>
+              <option value="keyboard-mic">iOS Keyboard Mic (Dictation)</option>
+            </select>
             <p className="text-[11px] text-zinc-500">
-              Mic starts on home-screen tap (required by iOS), but ignores speech until countdown ends.
+              {settings.micInputMode === 'keyboard-mic'
+                ? 'Opens the iOS keyboard silently on Fake Google—tap the keyboard mic button to dictate stealthily with Apple on-device dictation.'
+                : 'Starts Safari speech recognition automatically when you tap the Google icon.'}
             </p>
           </label>
 
-          <label className="flex items-center justify-between text-sm">
-            <span>Constant mic monitoring (auto-restart)</span>
-            <input
-              type="checkbox"
-              checked={settings.constantMonitoring}
-              onChange={(e) => update({ constantMonitoring: e.target.checked })}
-              className="w-4 h-4 accent-blue-500"
-            />
-          </label>
+          {settings.micInputMode === 'web-speech' && (
+            <>
+              <label className="block space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span className="text-zinc-300">Countdown before arming</span>
+                  <span className="text-blue-400 font-medium">
+                    {settings.countdownSeconds === 0
+                      ? 'Instant (0s)'
+                      : `${settings.countdownSeconds}s`}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={20}
+                  value={settings.countdownSeconds}
+                  onChange={(e) => update({ countdownSeconds: Number(e.target.value) })}
+                  className="w-full accent-blue-500"
+                />
+                <p className="text-[11px] text-zinc-500">
+                  Mic starts on home-screen tap (required by iOS), but ignores speech until countdown ends.
+                </p>
+              </label>
 
-          <label className="flex items-center justify-between text-sm">
-            <span>Stop mic immediately after trigger</span>
-            <input
-              type="checkbox"
-              checked={settings.stopMicOnTrigger}
-              onChange={(e) => update({ stopMicOnTrigger: e.target.checked })}
-              className="w-4 h-4 accent-blue-500"
-            />
-          </label>
+              <label className="flex items-center justify-between text-sm">
+                <span>Constant mic monitoring (auto-restart)</span>
+                <input
+                  type="checkbox"
+                  checked={settings.constantMonitoring}
+                  onChange={(e) => update({ constantMonitoring: e.target.checked })}
+                  className="w-4 h-4 accent-blue-500"
+                />
+              </label>
+
+              <label className="flex items-center justify-between text-sm">
+                <span>Stop mic immediately after trigger</span>
+                <input
+                  type="checkbox"
+                  checked={settings.stopMicOnTrigger}
+                  onChange={(e) => update({ stopMicOnTrigger: e.target.checked })}
+                  className="w-4 h-4 accent-blue-500"
+                />
+              </label>
+            </>
+          )}
 
           <label className="flex items-center justify-between text-sm">
             <span>Stealth 3px status dot (bottom-left)</span>

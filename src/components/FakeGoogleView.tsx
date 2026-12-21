@@ -9,6 +9,8 @@ interface FakeGoogleViewProps {
   stealthDot: boolean;
   googleTheme: GoogleThemeMode;
   safariLaunchMode: SafariLaunchMode;
+  keyboardMicMode: boolean;
+  onFocusKeyboardMic?: () => void;
   triggeredSynonym?: string | null;
   onExitToHome: () => void;
 }
@@ -36,6 +38,8 @@ export function FakeGoogleView({
   stealthDot,
   googleTheme,
   safariLaunchMode,
+  keyboardMicMode,
+  onFocusKeyboardMic,
   triggeredSynonym,
   onExitToHome,
 }: FakeGoogleViewProps) {
@@ -221,7 +225,15 @@ export function FakeGoogleView({
           <input
             type="search"
             value={displayQuery}
-            onChange={(e) => setQuery(e.target.value)}
+            readOnly={keyboardMicMode}
+            onClick={() => {
+              if (keyboardMicMode && onFocusKeyboardMic) {
+                onFocusKeyboardMic();
+              }
+            }}
+            onChange={(e) => {
+              if (!keyboardMicMode) setQuery(e.target.value);
+            }}
             aria-label="Search"
             className={`flex-1 bg-transparent text-[16px] focus:outline-none select-text ${
               isDark ? 'text-[#e8eaed]' : 'text-[#202124]'

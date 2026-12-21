@@ -1,6 +1,7 @@
 export type InjectFormat = 'get-value' | 'get-word' | 'post-json' | 'post-form';
 export type SafariLaunchMode = 'x-safari' | 'https';
 export type GoogleThemeMode = 'auto' | 'light' | 'dark';
+export type MicInputMode = 'web-speech' | 'keyboard-mic';
 
 export interface HotspotRect {
   /** Percentage from left (0 - 100) */
@@ -19,6 +20,7 @@ export interface AppSettings {
   hotspot: HotspotRect;
   startWord: string;
   endWord: string;
+  micInputMode: MicInputMode;
   countdownSeconds: number;
   constantMonitoring: boolean;
   stopMicOnTrigger: boolean;
@@ -42,6 +44,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   startWord: 'imagine',
   endWord: 'now',
+  micInputMode: 'web-speech',
   countdownSeconds: 0,
   constantMonitoring: true,
   stopMicOnTrigger: true,

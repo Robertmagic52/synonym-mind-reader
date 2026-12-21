@@ -7,8 +7,12 @@ import {
   sampleTopStripColor,
   saveSettings,
 } from '@/lib/settings';
-import { findNaturalSynonym } from '@/lib/synonymEngine';
-import { useSpeechTrigger } from '@/lib/useSpeechTrigger';
+import {
+  extractBetweenTriggers,
+  findNaturalSynonym,
+  hasPendingStartTrigger,
+} from '@/lib/synonymEngine';
+import { MicStatus, useSpeechTrigger } from '@/lib/useSpeechTrigger';
 import { HomeScreenView } from '@/components/HomeScreenView';
 import {
   buildSafariSearchUrl,
@@ -29,6 +33,10 @@ export default function Page() {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const [mode, setMode] = useState<AppMode>('homescreen');
   const [triggeredSynonym, setTriggeredSynonym] = useState<string | null>(null);
+  const [keyboardDictationText, setKeyboardDictationText] = useState<string>('');
+  const [keyboardStatus, setKeyboardStatus] = useState<MicStatus>('idle');
+  const keyboardInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const keyboardTriggeredRef = useRef<boolean>(false);
   const twoFingerStartYRef = useRef<number | null>(null);
   const twoFingerFiredRef = useRef<boolean>(false);
 
@@ -116,21 +124,69 @@ export default function Page() {
     onTrigger: handleTrigger,
   });
 
+  const focusKeyboardMic = useCallback(() => {
+    if (keyboardInputRef.current) {
+      keyboardInputRef.current.focus();
+    }
+  }, []);
+
+  const handleKeyboardDictationChange = useCallback(
+    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+      const text = e.target.value;
+      setKeyboardDictationText(text);
+      if (keyboardTriggeredRef.current) return;
+
+      const captured = extractBetweenTriggers(
+        text,
+        settings.startWord,
+        settings.endWord
+      );
+      if (captured) {
+        keyboardTriggeredRef.current = true;
+        setKeyboardStatus('triggered');
+        keyboardInputRef.current?.blur();
+        handleTrigger(captured);
+        return;
+      }
+
+      if (hasPendingStartTrigger(text, settings.startWord, settings.endWord)) {
+        setKeyboardStatus('pending_end');
+      } else {
+        setKeyboardStatus('listening');
+      }
+    },
+    [settings.startWord, settings.endWord, handleTrigger]
+  );
+
   const handleLaunchGoogle = useCallback(() => {
     setTriggeredSynonym(null);
-    // Must be called synchronously inside the user tap for iOS Safari mic permission
-    startListening();
+    if (settings.micInputMode === 'keyboard-mic') {
+      keyboardTriggeredRef.current = false;
+      setKeyboardDictationText('');
+      setKeyboardStatus('listening');
+      // Must focus synchronously inside the user tap so iOS pops up the keyboard
+      keyboardInputRef.current?.focus();
+    } else {
+      // Must be called synchronously inside the user tap for iOS Safari mic permission
+      startListening();
+    }
     setMode('google');
-  }, [startListening]);
+  }, [settings.micInputMode, startListening]);
 
   const handleExitToHome = useCallback(() => {
     stopListening();
+    keyboardInputRef.current?.blur();
+    setKeyboardDictationText('');
+    setKeyboardStatus('idle');
     setTriggeredSynonym(null);
     setMode('homescreen');
   }, [stopListening]);
 
   const handleOpenSettings = useCallback(() => {
     stopListening();
+    keyboardInputRef.current?.blur();
+    setKeyboardDictationText('');
+    setKeyboardStatus('idle');
     setTriggeredSynonym(null);
     setMode('settings');
   }, [stopListening]);
@@ -171,6 +227,35 @@ export default function Page() {
     }
   }, []);
 
+  const activeMicStatus =
+    settings.micInputMode === 'keyboard-mic' ? keyboardStatus : status;
+
+  const stealthDictationInput =
+    settings.micInputMode === 'keyboard-mic' ? (
+      <textarea
+        ref={keyboardInputRef}
+        value={keyboardDictationText}
+        onChange={handleKeyboardDictationChange}
+        aria-hidden="true"
+        autoCorrect="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        style={{
+          position: 'fixed',
+          bottom: 0,
+          left: 0,
+          width: '1px',
+          height: '1px',
+          opacity: 0,
+          fontSize: '16px',
+          border: 0,
+          padding: 0,
+          margin: 0,
+          pointerEvents: 'none',
+        }}
+      />
+    ) : null;
+
   if (!hydrated) {
     return <div className="pwa-fullbleed bg-black" />;
   }
@@ -194,11 +279,14 @@ export default function Page() {
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchEnd}
       >
+        {stealthDictationInput}
         <FakeGoogleView
-          micStatus={status}
+          micStatus={activeMicStatus}
           stealthDot={settings.stealthDot}
           googleTheme={settings.googleTheme}
           safariLaunchMode={settings.safariLaunchMode}
+          keyboardMicMode={settings.micInputMode === 'keyboard-mic'}
+          onFocusKeyboardMic={focusKeyboardMic}
           triggeredSynonym={triggeredSynonym}
           onExitToHome={handleExitToHome}
         />
@@ -214,6 +302,7 @@ export default function Page() {
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchEnd}
     >
+      {stealthDictationInput}
       <HomeScreenView
         settings={settings}
         onLaunchGoogle={handleLaunchGoogle}
