@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+:root {
+  --full-screen-h: 100lvh;
+}
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -7,38 +11,27 @@
 
 html,
 body {
-  position: fixed;
-  inset: 0;
   margin: 0;
   padding: 0;
   width: 100%;
-  height: 100%;
-  background: #000000;
-  overflow: hidden;
+  min-height: 100vh;
+  min-height: 100lvh;
+  min-height: var(--full-screen-h);
   overscroll-behavior: none;
   -webkit-touch-callout: none;
 }
 
-/* Full-bleed edge-to-edge container */
+/* Edge-to-edge full-screen container covering the full hardware height (zero bottom bar) */
 .pwa-fullbleed {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  width: 100%;
-  height: 100%;
+  width: 100vw;
+  height: var(--full-screen-h);
+  min-height: calc(100vh + env(safe-area-inset-bottom));
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
-}
-
-/* Fix iOS standalone PWA bottom gap bug by forcing 100vh in standalone mode */
-@media (display-mode: standalone), (display-mode: fullscreen) {
-  html,
-  body,
-  .pwa-fullbleed {
-    height: 100vh !important;
-    min-height: 100vh !important;
-  }
 }

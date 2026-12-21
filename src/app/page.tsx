@@ -31,8 +31,42 @@ export default function Page() {
   const twoFingerStartYRef = useRef<number | null>(null);
   const twoFingerFiredRef = useRef<boolean>(false);
 
-  // Sync Safari theme-color cleanly per view
+  // Lock --full-screen-h to true hardware screen height in iOS standalone PWA to eliminate bottom bar
   useEffect(() => {
+    const syncHeight = () => {
+      const isStandalone =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+      const h = isStandalone
+        ? Math.max(window.innerHeight, window.screen.height)
+        : window.innerHeight;
+      document.documentElement.style.setProperty('--full-screen-h', `${h}px`);
+    };
+    syncHeight();
+    window.addEventListener('resize', syncHeight);
+    window.addEventListener('orientationchange', syncHeight);
+    return () => {
+      window.removeEventListener('resize', syncHeight);
+      window.removeEventListener('orientationchange', syncHeight);
+    };
+  }, []);
+
+  // Sync root background & Safari theme-color cleanly per view
+  useEffect(() => {
+    let bg = '#000000';
+    if (mode === 'google') {
+      const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark =
+        settings.googleTheme === 'dark' ||
+        (settings.googleTheme === 'auto' && systemDark);
+      bg = isDark ? '#202124' : '#ffffff';
+    } else if (mode === 'settings') {
+      bg = '#09090b';
+    }
+
+    document.documentElement.style.backgroundColor = bg;
+    document.body.style.backgroundColor = bg;
+
     let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (mode === 'homescreen') {
       if (meta) meta.remove();
@@ -43,15 +77,7 @@ export default function Page() {
       meta.name = 'theme-color';
       document.head.appendChild(meta);
     }
-    if (mode === 'google') {
-      const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      const isDark =
-        settings.googleTheme === 'dark' ||
-        (settings.googleTheme === 'auto' && systemDark);
-      meta.content = isDark ? '#202124' : '#ffffff';
-    } else {
-      meta.content = '#09090b';
-    }
+    meta.content = bg;
   }, [mode, settings.googleTheme]);
 
   const handleSettingsChange = useCallback((next: AppSettings) => {
