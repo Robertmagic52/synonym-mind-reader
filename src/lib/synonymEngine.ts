@@ -200,9 +200,11 @@ const CURATED_OVERRIDES: Record<string, string[]> = {
 };
 
 const FILLER_WORDS = new Set([
-  'uh', 'um', 'umm', 'er', 'ah', 'like', 'a', 'an', 'the', 'my', 'your', 'our',
-  'word', 'is', 'its', 'it', 'of', 'maybe', 'probably', 'just', 'actually',
-  'think', 'thinking', 'about', 'say', 'saying', 'choose', 'chose', 'picked',
+  'uh', 'um', 'umm', 'er', 'ah', 'oh', 'wow', 'whoa', 'woah', 'yeah', 'yes', 'yep', 'no',
+  'ok', 'okay', 'alright', 'cool', 'nice', 'great', 'right', 'well', 'so', 'really',
+  'like', 'a', 'an', 'the', 'my', 'your', 'our', 'that', 'this', 'very',
+  'word', 'is', 'was', 'its', 'it', 'of', 'maybe', 'probably', 'just', 'actually',
+  'think', 'thinking', 'about', 'say', 'saying', 'said', 'choose', 'chose', 'picked',
 ]);
 
 function cleanWord(input: string): string {
@@ -255,9 +257,8 @@ export async function findNaturalSynonym(rawTarget: string): Promise<{
   const cleaned = cleanWord(rawTarget);
   const tokens = cleaned.split(/\s+/).filter(Boolean);
   const meaningful = tokens.filter((t) => !FILLER_WORDS.has(t));
-  // Use the last meaningful word if spectator spoke a short phrase ("uh an elephant")
-  const target =
-    meaningful[meaningful.length - 1] || tokens[tokens.length - 1] || cleaned;
+  // Use the FIRST meaningful word after the start trigger (ignoring fillers like "a", "uh", "wow")
+  const target = meaningful[0] || tokens[0] || cleaned;
 
   if (!target) {
     return { original: rawTarget, synonym: rawTarget, candidates: [], source: 'fallback' };

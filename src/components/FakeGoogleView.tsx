@@ -302,6 +302,13 @@ export function FakeGoogleView({
           </svg>
         </form>
 
+        {/* Optional Debug Transcript Box — positioned right below the search bar (ALWAYS above iOS keyboard) */}
+        {debugOverlay && (
+          <div className="w-full max-w-[440px] mt-3 rounded-2xl bg-zinc-950/95 border border-emerald-500/40 text-emerald-300 text-[13px] leading-snug font-mono p-3 shadow-xl whitespace-pre-wrap break-words">
+            {debugInfo || `status: ${micStatus}`}
+          </div>
+        )}
+
         {/* Realistic Trending Searches Section */}
         <div className="w-full max-w-[440px] mt-7 px-1">
           <div className="flex items-center justify-between mb-2">
@@ -386,13 +393,6 @@ export function FakeGoogleView({
             className={`absolute ${pos} w-16 h-16 z-30`}
           />
         )
-      )}
-
-      {/* Optional Debug Transcript Readout (for testing) */}
-      {debugOverlay && (
-        <div className="absolute bottom-3 left-3 right-3 z-40 rounded-lg bg-black/85 text-emerald-300 text-[11px] font-mono px-2.5 py-1.5 pointer-events-none truncate">
-          {debugInfo || `status: ${micStatus}`}
-        </div>
       )}
 
       {/* Subtle 3px performer status dot (optional, bottom-left) */}
