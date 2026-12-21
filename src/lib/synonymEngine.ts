@@ -208,7 +208,10 @@ const FILLER_WORDS = new Set([
 function cleanWord(input: string): string {
   return input
     .toLowerCase()
-    .replace(/[^a-z\s]/g, ' ')
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\ball\s+right\b/g, 'alright')
+    .replace(/\bokay\b/g, 'ok')
     .trim();
 }
 

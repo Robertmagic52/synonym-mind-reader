@@ -257,9 +257,10 @@ export default function Page() {
 
   const isKeyboardMode = settings.micInputMode === 'keyboard-mic';
   const activeMicStatus = isKeyboardMode ? keyboardStatus : status;
+  const triggerTag = `"${settings.startWord}".."${settings.endWord}"`;
   const liveDebugText = isKeyboardMode
-    ? `[kb:${activeMicStatus}] ${debugHeard || '(tap search bar -> keyboard mic)'}`
-    : `[web:${activeMicStatus}] ${lastTranscript || '(listening...)'}`;
+    ? `[kb:${activeMicStatus} ${triggerTag}] ${debugHeard || '(tap search bar -> mic)'}`
+    : `[web:${activeMicStatus} ${triggerTag}] ${lastTranscript || '(listening...)'}`;
 
   return (
     <div
