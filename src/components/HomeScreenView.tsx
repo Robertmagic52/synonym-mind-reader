@@ -54,7 +54,7 @@ export function HomeScreenView({
           src={settings.screenshotDataUrl}
           alt=""
           draggable={false}
-          className="w-full h-full object-cover object-center pointer-events-none select-none"
+          className="w-full h-full object-cover object-bottom pointer-events-none select-none"
         />
       ) : (
         <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-b from-zinc-900 via-zinc-950 to-black text-white px-6 text-center">

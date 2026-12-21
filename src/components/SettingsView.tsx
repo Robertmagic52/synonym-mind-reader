@@ -7,6 +7,7 @@ import {
   GoogleThemeMode,
   InjectFormat,
   SafariLaunchMode,
+  sampleTopStripColor,
 } from '@/lib/settings';
 import { buildSafariSearchUrl } from '@/components/FakeGoogleView';
 import {
@@ -61,7 +62,8 @@ export function SettingsView({ settings, onChange, onDone }: SettingsViewProps) 
     setUploadError(null);
     try {
       const dataUrl = await compressImageFile(file);
-      update({ screenshotDataUrl: dataUrl });
+      const topColor = await sampleTopStripColor(dataUrl);
+      update({ screenshotDataUrl: dataUrl, screenshotTopColor: topColor });
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Failed to load image');
     }

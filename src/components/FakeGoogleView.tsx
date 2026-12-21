@@ -118,8 +118,8 @@ export function FakeGoogleView({
         isDark ? 'bg-[#202124] text-[#e8eaed]' : 'bg-white text-[#202124]'
       }`}
     >
-      {/* Authentic Mobile google.com Header — cleanly below Dynamic Island & status bar */}
-      <header className="pt-[max(env(safe-area-inset-top),56px)] px-4 pb-1 flex items-center justify-between shrink-0">
+      {/* Authentic Mobile google.com Header (viewport already starts cleanly below iOS status bar) */}
+      <header className="pt-2 px-4 pb-1 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-5">
           {/* Hamburger Menu Icon */}
           <svg

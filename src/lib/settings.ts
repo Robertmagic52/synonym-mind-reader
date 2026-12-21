@@ -15,6 +15,7 @@ export interface HotspotRect {
 
 export interface AppSettings {
   screenshotDataUrl: string | null;
+  screenshotTopColor: string;
   hotspot: HotspotRect;
   startWord: string;
   endWord: string;
@@ -32,6 +33,7 @@ export interface AppSettings {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   screenshotDataUrl: null,
+  screenshotTopColor: '#000000',
   hotspot: {
     x: 40,
     y: 44,
@@ -83,9 +85,48 @@ export function saveSettings(settings: AppSettings): void {
 }
 
 /**
- * Compresses an uploaded home screen screenshot to JPEG so it fits comfortably
- * in localStorage without hitting the ~5MB browser quota.
+ * Samples the average RGB color of the top strip of an uploaded home screen
+ * screenshot so iOS 26/27 #sbar paints the status bar seamlessly to match.
  */
+export function sampleTopStripColor(dataUrl: string): Promise<string> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onerror = () => resolve('#000000');
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        const w = 32;
+        const h = 4;
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve('#000000');
+          return;
+        }
+        // Sample the top 3% band of the screenshot
+        ctx.drawImage(img, 0, 0, img.width, Math.max(4, Math.round(img.height * 0.03)), 0, 0, w, h);
+        const data = ctx.getImageData(0, 0, w, h).data;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          r += data[i];
+          g += data[i + 1];
+          b += data[i + 2];
+          n++;
+        }
+        if (!n) {
+          resolve('#000000');
+          return;
+        }
+        const hex = (v: number) => Math.round(v / n).toString(16).padStart(2, '0');
+        resolve(`#${hex(r)}${hex(g)}${hex(b)}`);
+      } catch {
+        resolve('#000000');
+      }
+    };
+    img.src = dataUrl;
+  });
+}
 export function compressImageFile(file: File, maxDim = 1600, quality = 0.85): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

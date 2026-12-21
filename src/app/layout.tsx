@@ -14,6 +14,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
+    statusBarStyle: "default",
     title: "Google",
   },
 };
@@ -23,7 +24,6 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -33,7 +33,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">
+        <div id="sbar" aria-hidden="true" />
+        {children}
+      </body>
     </html>
   );
 }

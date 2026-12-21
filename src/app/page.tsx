@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore }
 import {
   AppSettings,
   loadSettings,
+  sampleTopStripColor,
   saveSettings,
 } from '@/lib/settings';
 import { findNaturalSynonym } from '@/lib/synonymEngine';
@@ -31,54 +32,41 @@ export default function Page() {
   const twoFingerStartYRef = useRef<number | null>(null);
   const twoFingerFiredRef = useRef<boolean>(false);
 
-  // Lock --full-screen-h to true hardware screen height in iOS standalone PWA to eliminate bottom bar
+  // Auto-sample top color if an older screenshot was saved before screenshotTopColor existed
   useEffect(() => {
-    const syncHeight = () => {
-      const isStandalone =
-        window.matchMedia('(display-mode: standalone)').matches ||
-        (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-      const h = isStandalone
-        ? Math.max(window.innerHeight, window.screen.height)
-        : window.innerHeight;
-      document.documentElement.style.setProperty('--full-screen-h', `${h}px`);
-    };
-    syncHeight();
-    window.addEventListener('resize', syncHeight);
-    window.addEventListener('orientationchange', syncHeight);
-    return () => {
-      window.removeEventListener('resize', syncHeight);
-      window.removeEventListener('orientationchange', syncHeight);
-    };
-  }, []);
+    if (
+      settings.screenshotDataUrl &&
+      (!settings.screenshotTopColor || settings.screenshotTopColor === '#000000')
+    ) {
+      sampleTopStripColor(settings.screenshotDataUrl).then((color) => {
+        if (color && color !== '#000000') {
+          setSettings((prev) => {
+            const next = { ...prev, screenshotTopColor: color };
+            saveSettings(next);
+            return next;
+          });
+        }
+      });
+    }
+  }, [settings.screenshotDataUrl, settings.screenshotTopColor]);
 
-  // Sync root background & Safari theme-color cleanly per view
+  // Drive iOS 26/27 zero-blur #sbar status bar color dynamically per view
   useEffect(() => {
-    let bg = '#000000';
+    let sbarColor = settings.screenshotTopColor || '#000000';
     if (mode === 'google') {
       const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       const isDark =
         settings.googleTheme === 'dark' ||
         (settings.googleTheme === 'auto' && systemDark);
-      bg = isDark ? '#202124' : '#ffffff';
+      sbarColor = isDark ? '#202124' : '#ffffff';
     } else if (mode === 'settings') {
-      bg = '#09090b';
+      sbarColor = '#09090b';
     }
 
-    document.documentElement.style.backgroundColor = bg;
-    document.body.style.backgroundColor = bg;
-
-    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (mode === 'homescreen') {
-      if (meta) meta.remove();
-      return;
-    }
-    if (!meta) {
-      meta = document.createElement('meta');
-      meta.name = 'theme-color';
-      document.head.appendChild(meta);
-    }
-    meta.content = bg;
-  }, [mode, settings.googleTheme]);
+    document.documentElement.style.setProperty('--sbar', sbarColor);
+    document.documentElement.style.backgroundColor = sbarColor;
+    document.body.style.backgroundColor = sbarColor;
+  }, [mode, settings.googleTheme, settings.screenshotTopColor]);
 
   const handleSettingsChange = useCallback((next: AppSettings) => {
     setSettings(next);
