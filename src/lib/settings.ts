@@ -44,7 +44,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   startWord: 'imagine',
   endWord: 'now',
-  micInputMode: 'web-speech',
+  micInputMode: 'keyboard-mic',
   countdownSeconds: 0,
   constantMonitoring: true,
   stopMicOnTrigger: true,
