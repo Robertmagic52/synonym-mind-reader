@@ -9,7 +9,10 @@ import {
 import { findNaturalSynonym } from '@/lib/synonymEngine';
 import { useSpeechTrigger } from '@/lib/useSpeechTrigger';
 import { HomeScreenView } from '@/components/HomeScreenView';
-import { FakeGoogleView } from '@/components/FakeGoogleView';
+import {
+  buildSafariSearchUrl,
+  FakeGoogleView,
+} from '@/components/FakeGoogleView';
 import { SettingsView } from '@/components/SettingsView';
 
 type AppMode = 'homescreen' | 'google' | 'settings';
@@ -26,7 +29,7 @@ export default function Page() {
   const [mode, setMode] = useState<AppMode>('homescreen');
   const [triggeredSynonym, setTriggeredSynonym] = useState<string | null>(null);
 
-  // Sync Safari theme-color cleanly per view so there is never a mismatched dark top bar
+  // Sync Safari theme-color cleanly per view
   useEffect(() => {
     let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (mode === 'homescreen') {
@@ -38,8 +41,16 @@ export default function Page() {
       meta.name = 'theme-color';
       document.head.appendChild(meta);
     }
-    meta.content = mode === 'google' ? '#ffffff' : '#09090b';
-  }, [mode]);
+    if (mode === 'google') {
+      const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark =
+        settings.googleTheme === 'dark' ||
+        (settings.googleTheme === 'auto' && systemDark);
+      meta.content = isDark ? '#202124' : '#ffffff';
+    } else {
+      meta.content = '#09090b';
+    }
+  }, [mode, settings.googleTheme]);
 
   const handleSettingsChange = useCallback((next: AppSettings) => {
     setSettings(next);
@@ -54,7 +65,7 @@ export default function Page() {
       setTriggeredSynonym(synonym);
 
       if (settings.injectEnabled && settings.injectId.trim()) {
-        // Use keepalive so the request finishes even if Safari immediately navigates
+        // Use keepalive so the request completes even during immediate Safari navigation
         fetch('/api/inject', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -65,17 +76,16 @@ export default function Page() {
             format: settings.injectFormat,
           }),
         }).catch(() => {
-          // Ignore background errors if navigating
+          // Ignore background errors during navigation
         });
       }
 
       if (settings.openInSafari) {
-        // Brief yield allows keepalive fetch to queue & search bar to show synonym cleanly
-        setTimeout(() => {
-          window.location.href = `https://www.google.com/search?q=${encodeURIComponent(
-            synonym
-          )}`;
-        }, 120);
+        // Launch immediately into real Safari (x-safari-https://) or in-app Safari (https://)
+        window.location.href = buildSafariSearchUrl(
+          synonym,
+          settings.safariLaunchMode
+        );
       }
     },
     [settings]
@@ -128,6 +138,8 @@ export default function Page() {
       <FakeGoogleView
         micStatus={status}
         stealthDot={settings.stealthDot}
+        googleTheme={settings.googleTheme}
+        safariLaunchMode={settings.safariLaunchMode}
         triggeredSynonym={triggeredSynonym}
         onExitToHome={handleExitToHome}
         onOpenSettings={handleOpenSettings}

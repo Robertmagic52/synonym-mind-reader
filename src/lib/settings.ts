@@ -1,4 +1,6 @@
 export type InjectFormat = 'get-value' | 'get-word' | 'post-json' | 'post-form';
+export type SafariLaunchMode = 'x-safari' | 'https';
+export type GoogleThemeMode = 'auto' | 'light' | 'dark';
 
 export interface HotspotRect {
   /** Percentage from left (0 - 100) */
@@ -20,6 +22,8 @@ export interface AppSettings {
   constantMonitoring: boolean;
   stopMicOnTrigger: boolean;
   openInSafari: boolean;
+  safariLaunchMode: SafariLaunchMode;
+  googleTheme: GoogleThemeMode;
   injectEnabled: boolean;
   injectId: string;
   injectFormat: InjectFormat;
@@ -40,6 +44,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   constantMonitoring: true,
   stopMicOnTrigger: true,
   openInSafari: true,
+  safariLaunchMode: 'x-safari',
+  googleTheme: 'auto',
   injectEnabled: true,
   injectId: '19470',
   injectFormat: 'get-value',

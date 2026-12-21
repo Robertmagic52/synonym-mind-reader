@@ -4,8 +4,11 @@ import React, { useRef, useState } from 'react';
 import {
   AppSettings,
   compressImageFile,
+  GoogleThemeMode,
   InjectFormat,
+  SafariLaunchMode,
 } from '@/lib/settings';
+import { buildSafariSearchUrl } from '@/components/FakeGoogleView';
 import {
   DICTIONARY_WORD_COUNT,
   extractBetweenTriggers,
@@ -432,6 +435,52 @@ export function SettingsView({ settings, onChange, onDone }: SettingsViewProps) 
               onChange={(e) => update({ openInSafari: e.target.checked })}
               className="w-4 h-4 accent-blue-500"
             />
+          </label>
+
+          {settings.openInSafari && (
+            <div className="space-y-2.5 pl-1">
+              <label className="block space-y-1">
+                <span className="text-xs text-zinc-400">Safari Launch Method</span>
+                <select
+                  value={settings.safariLaunchMode}
+                  onChange={(e) =>
+                    update({ safariLaunchMode: e.target.value as SafariLaunchMode })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm focus:outline-none focus:border-blue-500"
+                >
+                  <option value="x-safari">Real Safari App (x-safari-https://)</option>
+                  <option value="https">In-App Safari Sheet (https://)</option>
+                </select>
+              </label>
+
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.href = buildSafariSearchUrl(
+                    'ocean',
+                    settings.safariLaunchMode
+                  );
+                }}
+                className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium"
+              >
+                Test Safari Launch (&ldquo;ocean&rdquo;)
+              </button>
+            </div>
+          )}
+
+          <label className="block space-y-1 pt-2 border-t border-zinc-800">
+            <span className="text-xs text-zinc-400">Fake Google Theme</span>
+            <select
+              value={settings.googleTheme}
+              onChange={(e) =>
+                update({ googleTheme: e.target.value as GoogleThemeMode })
+              }
+              className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm focus:outline-none focus:border-blue-500"
+            >
+              <option value="auto">Auto (match iPhone Light/Dark)</option>
+              <option value="dark">Dark Mode</option>
+              <option value="light">Light Mode</option>
+            </select>
           </label>
 
           <div className="pt-2 border-t border-zinc-800 space-y-3">

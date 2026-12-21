@@ -1,11 +1,14 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { GoogleThemeMode, SafariLaunchMode } from '@/lib/settings';
 import { MicStatus } from '@/lib/useSpeechTrigger';
 
 interface FakeGoogleViewProps {
   micStatus: MicStatus;
   stealthDot: boolean;
+  googleTheme: GoogleThemeMode;
+  safariLaunchMode: SafariLaunchMode;
   triggeredSynonym?: string | null;
   onExitToHome: () => void;
   onOpenSettings: () => void;
@@ -20,17 +23,41 @@ const TRENDING_SEARCHES = [
   'coffee shops near me',
 ];
 
+export function buildSafariSearchUrl(
+  query: string,
+  mode: SafariLaunchMode
+): string {
+  const encoded = encodeURIComponent(query.trim());
+  const protocol = mode === 'x-safari' ? 'x-safari-https://' : 'https://';
+  return `${protocol}www.google.com/search?q=${encoded}`;
+}
+
 export function FakeGoogleView({
   micStatus,
   stealthDot,
+  googleTheme,
+  safariLaunchMode,
   triggeredSynonym,
   onExitToHome,
   onOpenSettings,
 }: FakeGoogleViewProps) {
   const [query, setQuery] = useState('');
+  const [systemDark, setSystemDark] = useState(false);
   const logoTapRef = useRef(0);
   const logoTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const sync = () => setSystemDark(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  const isDark =
+    googleTheme === 'dark' || (googleTheme === 'auto' && systemDark);
 
   const handleLogoTap = () => {
     logoTapRef.current += 1;
@@ -61,7 +88,7 @@ export function FakeGoogleView({
   const navigateToGoogle = (term: string) => {
     const trimmed = term.trim();
     if (!trimmed) return;
-    window.location.href = `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`;
+    window.location.href = buildSafariSearchUrl(trimmed, safariLaunchMode);
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -73,7 +100,9 @@ export function FakeGoogleView({
     micStatus === 'countdown'
       ? 'bg-amber-400/75'
       : micStatus === 'listening'
-        ? 'bg-zinc-400/50'
+        ? isDark
+          ? 'bg-zinc-500/50'
+          : 'bg-zinc-400/50'
         : micStatus === 'pending_end'
           ? 'bg-blue-500/85'
           : micStatus === 'triggered'
@@ -85,22 +114,36 @@ export function FakeGoogleView({
   const displayQuery = triggeredSynonym || query;
 
   return (
-    <div className="pwa-fullbleed bg-white text-[#202124] flex flex-col font-sans">
-      {/* Authentic Mobile google.com Header */}
-      <header className="pt-[max(env(safe-area-inset-top),10px)] px-4 pb-1 flex items-center justify-between">
+    <div
+      className={`pwa-fullbleed flex flex-col font-sans ${
+        isDark ? 'bg-[#202124] text-[#e8eaed]' : 'bg-white text-[#202124]'
+      }`}
+    >
+      {/* Authentic Mobile google.com Header — cleanly below Dynamic Island & status bar */}
+      <header className="pt-[max(env(safe-area-inset-top),56px)] px-4 pb-1 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-5">
           {/* Hamburger Menu Icon */}
           <svg
-            className="w-6 h-6 text-[#5f6368] -ml-1"
+            className={`w-6 h-6 -ml-1 ${isDark ? 'text-[#9aa0a6]' : 'text-[#5f6368]'}`}
             viewBox="0 0 24 24"
             fill="currentColor"
           >
             <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" />
           </svg>
-          <span className="text-[12px] font-semibold tracking-[0.04em] text-[#1a73e8] border-b-2 border-[#1a73e8] py-2.5">
+          <span
+            className={`text-[12px] font-semibold tracking-[0.04em] border-b-2 py-2.5 ${
+              isDark
+                ? 'text-[#8ab4f8] border-[#8ab4f8]'
+                : 'text-[#1a73e8] border-[#1a73e8]'
+            }`}
+          >
             ALL
           </span>
-          <span className="text-[12px] font-semibold tracking-[0.04em] text-[#5f6368] py-2.5">
+          <span
+            className={`text-[12px] font-semibold tracking-[0.04em] py-2.5 ${
+              isDark ? 'text-[#9aa0a6]' : 'text-[#5f6368]'
+            }`}
+          >
             IMAGES
           </span>
         </div>
@@ -108,7 +151,7 @@ export function FakeGoogleView({
         <div className="flex items-center gap-4">
           {/* Google Apps 9-dot Grid */}
           <svg
-            className="w-5 h-5 text-[#5f6368]"
+            className={`w-5 h-5 ${isDark ? 'text-[#9aa0a6]' : 'text-[#5f6368]'}`}
             viewBox="0 0 24 24"
             fill="currentColor"
           >
@@ -129,7 +172,7 @@ export function FakeGoogleView({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col items-center pt-[7vh] px-4 overflow-hidden">
+      <main className="flex-1 flex flex-col items-center pt-[4vh] px-4 overflow-hidden">
         {/* Official Google Vector Wordmark */}
         <div
           onClick={handleLogoTap}
@@ -143,24 +186,24 @@ export function FakeGoogleView({
             xmlns="http://www.w3.org/2000/svg"
           >
             <path
-              fill="#EA4335"
+              fill={isDark ? '#ffffff' : '#EA4335'}
               d="M115.75 47.18c0 12.77-9.99 22.18-22.25 22.18s-22.25-9.41-22.25-22.18C71.25 34.32 81.24 25 93.5 25s22.25 9.32 22.25 22.18zm-9.74 0c0-7.98-5.79-13.44-12.51-13.44S80.99 39.2 80.99 47.18c0 7.9 5.79 13.44 12.51 13.44s12.51-5.55 12.51-13.44z"
             />
             <path
-              fill="#FBBC05"
+              fill={isDark ? '#ffffff' : '#FBBC05'}
               d="M163.75 47.18c0 12.77-9.99 22.18-22.25 22.18s-22.25-9.41-22.25-22.18c0-12.85 9.99-22.18 22.25-22.18s22.25 9.32 22.25 22.18zm-9.74 0c0-7.98-5.79-13.44-12.51-13.44s-12.51 5.46-12.51 13.44c0 7.9 5.79 13.44 12.51 13.44s12.51-5.55 12.51-13.44z"
             />
             <path
-              fill="#4285F4"
+              fill={isDark ? '#ffffff' : '#4285F4'}
               d="M209.75 26.34v39.82c0 16.38-9.66 23.07-21.08 23.07-10.75 0-17.22-7.19-19.66-13.07l8.48-3.53c1.51 3.61 5.21 7.87 11.17 7.87 7.31 0 11.84-4.51 11.84-13v-3.19h-.34c-2.18 2.69-6.38 5.04-11.68 5.04-11.09 0-21.25-9.66-21.25-22.09 0-12.52 10.16-22.26 21.25-22.26 5.29 0 9.49 2.35 11.68 4.96h.34v-3.61h9.25zm-8.56 20.92c0-7.81-5.21-13.52-11.84-13.52-6.72 0-12.35 5.71-12.35 13.52 0 7.73 5.63 13.36 12.35 13.36 6.63 0 11.84-5.63 11.84-13.36z"
             />
-            <path fill="#34A853" d="M225 3v65h-9.5V3h9.5z" />
+            <path fill={isDark ? '#ffffff' : '#34A853'} d="M225 3v65h-9.5V3h9.5z" />
             <path
-              fill="#EA4335"
+              fill={isDark ? '#ffffff' : '#EA4335'}
               d="M262.02 54.48l7.56 5.04c-2.44 3.61-8.32 9.83-18.48 9.83-12.6 0-22.01-9.74-22.01-22.18 0-13.19 9.49-22.18 20.92-22.18 11.51 0 17.14 9.16 18.98 14.11l1.01 2.52-29.65 12.28c2.27 4.45 5.8 6.72 10.75 6.72 4.96 0 8.4-2.44 10.92-6.14zm-23.27-7.98l19.82-8.23c-1.09-2.77-4.37-4.7-8.23-4.7-4.95 0-11.84 4.37-11.59 12.93z"
             />
             <path
-              fill="#4285F4"
+              fill={isDark ? '#ffffff' : '#4285F4'}
               d="M35.29 41.41V32H67c.31 1.64.47 3.58.47 5.68 0 7.06-1.93 15.79-8.15 22.01-6.05 6.3-13.78 9.66-24.02 9.66C16.32 69.35.36 53.89.36 34.91.36 15.93 16.32.47 35.3.47c10.5 0 17.98 4.12 23.6 9.49l-6.64 6.64c-4.03-3.78-9.49-6.72-16.97-6.72-13.86 0-24.7 11.17-24.7 25.03 0 13.86 10.84 25.03 24.7 25.03 8.99 0 14.11-3.61 17.39-6.89 2.66-2.66 4.41-6.46 5.1-11.65l-22.49.01z"
             />
           </svg>
@@ -169,7 +212,11 @@ export function FakeGoogleView({
         {/* Authentic Mobile Google Search Pill */}
         <form
           onSubmit={handleSearchSubmit}
-          className="w-full max-w-[440px] h-[46px] rounded-full border border-[#dfe1e5] shadow-[0_1px_6px_rgba(32,33,36,0.12)] flex items-center px-3.5 gap-3 bg-white"
+          className={`w-full max-w-[440px] h-[46px] rounded-full flex items-center px-3.5 gap-3 ${
+            isDark
+              ? 'bg-[#303134] border border-[#5f6368]/60 shadow-[0_1px_6px_rgba(0,0,0,0.35)]'
+              : 'bg-white border border-[#dfe1e5] shadow-[0_1px_6px_rgba(32,33,36,0.12)]'
+          }`}
         >
           <svg
             className="w-5 h-5 text-[#9aa0a6] shrink-0"
@@ -183,7 +230,9 @@ export function FakeGoogleView({
             value={displayQuery}
             onChange={(e) => setQuery(e.target.value)}
             aria-label="Search"
-            className="flex-1 bg-transparent text-[16px] text-[#202124] focus:outline-none select-text"
+            className={`flex-1 bg-transparent text-[16px] focus:outline-none select-text ${
+              isDark ? 'text-[#e8eaed]' : 'text-[#202124]'
+            }`}
           />
           {/* Google Mic Icon */}
           <svg className="w-[22px] h-[22px] shrink-0" viewBox="0 0 24 24">
@@ -227,41 +276,76 @@ export function FakeGoogleView({
         </form>
 
         {/* Realistic Trending Searches Section */}
-        <div className="w-full max-w-[440px] mt-8 px-1">
+        <div className="w-full max-w-[440px] mt-7 px-1">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="text-[18px] font-normal text-[#202124]">
+            <h2
+              className={`text-[18px] font-normal ${
+                isDark ? 'text-[#e8eaed]' : 'text-[#202124]'
+              }`}
+            >
               Trending searches
             </h2>
             <svg
-              className="w-5 h-5 text-[#70757a]"
+              className={`w-5 h-5 ${isDark ? 'text-[#9aa0a6]' : 'text-[#70757a]'}`}
               viewBox="0 0 24 24"
               fill="currentColor"
             >
               <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
             </svg>
           </div>
-          <ul className="divide-y divide-[#dadce0]/70">
+          <ul
+            className={`divide-y ${
+              isDark ? 'divide-[#3c4043]' : 'divide-[#dadce0]/70'
+            }`}
+          >
             {TRENDING_SEARCHES.map((item) => (
               <li key={item}>
                 <button
                   type="button"
                   onClick={() => navigateToGoogle(item)}
-                  className="w-full py-3 flex items-center gap-3.5 text-left active:bg-zinc-100"
+                  className={`w-full py-3 flex items-center gap-3.5 text-left ${
+                    isDark ? 'active:bg-[#303134]' : 'active:bg-zinc-100'
+                  }`}
                 >
                   <svg
-                    className="w-5 h-5 text-[#70757a] shrink-0"
+                    className={`w-5 h-5 shrink-0 ${
+                      isDark ? 'text-[#9aa0a6]' : 'text-[#70757a]'
+                    }`}
                     viewBox="0 0 24 24"
                     fill="currentColor"
                   >
                     <path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z" />
                   </svg>
-                  <span className="text-[15px] text-[#202124]">{item}</span>
+                  <span
+                    className={`text-[15px] ${
+                      isDark ? 'text-[#e8eaed]' : 'text-[#202124]'
+                    }`}
+                  >
+                    {item}
+                  </span>
                 </button>
               </li>
             ))}
           </ul>
         </div>
       </main>
+
+      {/* Authentic Mobile Google Footer */}
+      <footer
+        className={`shrink-0 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),16px)] text-xs ${
+          isDark
+            ? 'bg-[#171717] text-[#9aa0a6] border-t border-[#3c4043]'
+            : 'bg-[#f2f2f2] text-[#70757a] border-t border-[#dadce0]'
+        }`}
+      >
+        <div className="mb-2 text-[13px]">United States</div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px]">
+          <span>Dark theme: {isDark ? 'On' : 'Off'}</span>
+          <span>Settings</span>
+          <span>Privacy</span>
+          <span>Terms</span>
+        </div>
+      </footer>
 
       {/* Subtle 3px performer status dot (optional, bottom-left) */}
       {stealthDot && (
