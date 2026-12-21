@@ -2,6 +2,7 @@ export type InjectFormat = 'get-value' | 'get-word' | 'post-json' | 'post-form';
 export type SafariLaunchMode = 'x-safari' | 'https';
 export type GoogleThemeMode = 'auto' | 'light' | 'dark';
 export type MicInputMode = 'web-speech' | 'keyboard-mic';
+export type TriggerMode = 'end-only' | 'start-end';
 
 export interface HotspotRect {
   /** Percentage from left (0 - 100) */
@@ -18,6 +19,7 @@ export interface AppSettings {
   screenshotDataUrl: string | null;
   screenshotTopColor: string;
   hotspot: HotspotRect;
+  triggerMode: TriggerMode;
   startWord: string;
   endWord: string;
   micInputMode: MicInputMode;
@@ -43,6 +45,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     width: 20,
     height: 11,
   },
+  triggerMode: 'end-only',
   startWord: 'imagine',
   endWord: 'now',
   micInputMode: 'keyboard-mic',

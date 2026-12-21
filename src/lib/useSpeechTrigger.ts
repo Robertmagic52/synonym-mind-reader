@@ -1,7 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { extractBetweenTriggers, hasPendingStartTrigger } from './synonymEngine';
+import {
+  extractBeforeTrigger,
+  extractBetweenTriggers,
+  hasPendingStartTrigger,
+} from './synonymEngine';
+import { TriggerMode } from './settings';
 
 export type MicStatus =
   | 'idle'
@@ -12,6 +17,7 @@ export type MicStatus =
   | 'error';
 
 interface UseSpeechTriggerOptions {
+  triggerMode: TriggerMode;
   startWord: string;
   endWord: string;
   countdownSeconds: number;
@@ -59,6 +65,7 @@ function getSpeechRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
 }
 
 export function useSpeechTrigger({
+  triggerMode,
   startWord,
   endWord,
   countdownSeconds,
@@ -81,6 +88,7 @@ export function useSpeechTrigger({
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const optionsRef = useRef({
+    triggerMode,
     startWord,
     endWord,
     countdownSeconds,
@@ -91,6 +99,7 @@ export function useSpeechTrigger({
 
   useEffect(() => {
     optionsRef.current = {
+      triggerMode,
       startWord,
       endWord,
       countdownSeconds,
@@ -99,6 +108,7 @@ export function useSpeechTrigger({
       onTrigger,
     };
   }, [
+    triggerMode,
     startWord,
     endWord,
     countdownSeconds,
@@ -211,10 +221,18 @@ export function useSpeechTrigger({
         const combined = `${rollingBufferRef.current} ${currentSessionRef.current}`.trim();
         setLastTranscript(combined);
 
-        const { startWord: sw, endWord: ew, stopMicOnTrigger: stopOnHit, onTrigger: cb } =
-          optionsRef.current;
+        const {
+          triggerMode: tMode,
+          startWord: sw,
+          endWord: ew,
+          stopMicOnTrigger: stopOnHit,
+          onTrigger: cb,
+        } = optionsRef.current;
 
-        const captured = extractBetweenTriggers(combined, sw, ew);
+        const captured =
+          tMode === 'end-only'
+            ? extractBeforeTrigger(combined, ew)
+            : extractBetweenTriggers(combined, sw, ew);
         if (captured) {
           triggeredRef.current = true;
           setStatus('triggered');
@@ -232,7 +250,7 @@ export function useSpeechTrigger({
           return;
         }
 
-        if (hasPendingStartTrigger(combined, sw, ew)) {
+        if (tMode === 'start-end' && hasPendingStartTrigger(combined, sw, ew)) {
           setStatus('pending_end');
         } else {
           setStatus('listening');

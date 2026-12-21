@@ -9,10 +9,12 @@ import {
   MicInputMode,
   SafariLaunchMode,
   sampleTopStripColor,
+  TriggerMode,
 } from '@/lib/settings';
 import { buildSafariSearchUrl } from '@/components/FakeGoogleView';
 import {
   DICTIONARY_WORD_COUNT,
+  extractBeforeTrigger,
   extractBetweenTriggers,
   findNaturalSynonym,
 } from '@/lib/synonymEngine';
@@ -44,7 +46,7 @@ export function SettingsView({ settings, onChange, onDone }: SettingsViewProps) 
   } | null>(null);
 
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [testPhrase, setTestPhrase] = useState('just imagine ocean now okay');
+  const [testPhrase, setTestPhrase] = useState('a remote now');
   const [testResult, setTestResult] = useState<{
     captured: string | null;
     synonym: string | null;
@@ -111,11 +113,14 @@ export function SettingsView({ settings, onChange, onDone }: SettingsViewProps) 
   };
 
   const runDryTest = async () => {
-    const captured = extractBetweenTriggers(
-      testPhrase,
-      settings.startWord,
-      settings.endWord
-    );
+    const captured =
+      settings.triggerMode === 'end-only'
+        ? extractBeforeTrigger(testPhrase, settings.endWord)
+        : extractBetweenTriggers(
+            testPhrase,
+            settings.startWord,
+            settings.endWord
+          );
     if (!captured) {
       setTestResult({ captured: null, synonym: null, candidates: [] });
       return;
@@ -297,19 +302,28 @@ export function SettingsView({ settings, onChange, onDone }: SettingsViewProps) 
             <h2 className="text-base font-semibold">Trigger Words</h2>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <label className="space-y-1">
-              <span className="text-xs text-zinc-400">Start Trigger</span>
-              <input
-                type="text"
-                value={settings.startWord}
-                onChange={(e) => update({ startWord: e.target.value })}
-                placeholder="imagine"
-                className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm focus:outline-none focus:border-blue-500"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-xs text-zinc-400">End Trigger</span>
+          <label className="block space-y-1">
+            <span className="text-xs text-zinc-400">Trigger Mode</span>
+            <select
+              value={settings.triggerMode}
+              onChange={(e) =>
+                update({ triggerMode: e.target.value as TriggerMode })
+              }
+              className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm focus:outline-none focus:border-blue-500"
+            >
+              <option value="end-only">Word Before Trigger (Single Trigger)</option>
+              <option value="start-end">Word Between Start &amp; End</option>
+            </select>
+            <p className="text-[11px] text-zinc-500">
+              {settings.triggerMode === 'end-only'
+                ? 'Say any object followed by your trigger word (e.g. "remote now") — grabs the object word right before it.'
+                : 'Grabs the first object word spoken between your Start and End trigger words.'}
+            </p>
+          </label>
+
+          {settings.triggerMode === 'end-only' ? (
+            <label className="block space-y-1">
+              <span className="text-xs text-zinc-400">Trigger Word (spoken after the object)</span>
               <input
                 type="text"
                 value={settings.endWord}
@@ -318,7 +332,30 @@ export function SettingsView({ settings, onChange, onDone }: SettingsViewProps) 
                 className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm focus:outline-none focus:border-blue-500"
               />
             </label>
-          </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <label className="space-y-1">
+                <span className="text-xs text-zinc-400">Start Trigger</span>
+                <input
+                  type="text"
+                  value={settings.startWord}
+                  onChange={(e) => update({ startWord: e.target.value })}
+                  placeholder="imagine"
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm focus:outline-none focus:border-blue-500"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-zinc-400">End Trigger</span>
+                <input
+                  type="text"
+                  value={settings.endWord}
+                  onChange={(e) => update({ endWord: e.target.value })}
+                  placeholder="now"
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm focus:outline-none focus:border-blue-500"
+                />
+              </label>
+            </div>
+          )}
 
           {/* Dry Test Box */}
           <div className="pt-2 border-t border-zinc-800 space-y-2">

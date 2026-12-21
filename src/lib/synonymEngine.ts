@@ -76,7 +76,77 @@ const CURATED_OVERRIDES: Record<string, string[]> = {
   beer: ['ale', 'lager', 'brew'],
   food: ['cuisine', 'meal', 'feast'],
   candy: ['sweets', 'confection', 'caramel'],
-  // Everyday Objects & Tech
+  // Everyday Objects & Tech (noun/object senses prioritized)
+  remote: ['controller', 'clicker', 'transmitter'],
+  controller: ['remote', 'gamepad', 'joystick'],
+  light: ['lamp', 'lantern', 'bulb'],
+  fan: ['blower', 'ventilator', 'turbine'],
+  bat: ['club', 'racket', 'mammal'],
+  bowl: ['dish', 'basin', 'tureen'],
+  brush: ['comb', 'bristle', 'broom'],
+  nail: ['bolt', 'screw', 'spike'],
+  saw: ['blade', 'handsaw', 'cutter'],
+  iron: ['steel', 'press', 'skillet'],
+  match: ['lighter', 'tinder', 'spark'],
+  stamp: ['postage', 'seal', 'emblem'],
+  ruler: ['yardstick', 'measure', 'straightedge'],
+  scale: ['balance', 'weight', 'gauge'],
+  tie: ['necktie', 'cravat', 'bowtie'],
+  mug: ['cup', 'tumbler', 'stein'],
+  can: ['tin', 'canister', 'container'],
+  sink: ['basin', 'faucet', 'drain'],
+  jam: ['jelly', 'marmalade', 'preserves'],
+  toast: ['bread', 'crouton', 'bagel'],
+  chips: ['crisps', 'fries', 'pretzels'],
+  gum: ['mint', 'taffy', 'candy'],
+  clip: ['clasp', 'fastener', 'pin'],
+  tape: ['adhesive', 'ribbon', 'strip'],
+  glue: ['adhesive', 'paste', 'cement'],
+  box: ['carton', 'crate', 'container'],
+  cord: ['cable', 'wire', 'rope'],
+  charger: ['adapter', 'cable', 'plug'],
+  speaker: ['stereo', 'amplifier', 'woofer'],
+  headphones: ['earbuds', 'earphones', 'headset'],
+  earbuds: ['headphones', 'earphones', 'airpods'],
+  screen: ['monitor', 'display', 'panel'],
+  keyboard: ['keypad', 'typewriter', 'keys'],
+  bottle: ['flask', 'canteen', 'jug'],
+  spoon: ['ladle', 'utensil', 'scoop'],
+  fork: ['utensil', 'prong', 'cutlery'],
+  knife: ['blade', 'dagger', 'cleaver'],
+  plate: ['platter', 'dish', 'saucer'],
+  pan: ['skillet', 'pot', 'wok'],
+  pot: ['kettle', 'cauldron', 'saucepan'],
+  bucket: ['pail', 'tub', 'barrel'],
+  broom: ['sweeper', 'mop', 'brush'],
+  mop: ['sponge', 'broom', 'swab'],
+  rug: ['carpet', 'mat', 'tapestry'],
+  curtain: ['drape', 'blind', 'shade'],
+  shelf: ['rack', 'ledge', 'bookcase'],
+  drawer: ['cabinet', 'chest', 'dresser'],
+  candle: ['taper', 'lantern', 'wax'],
+  battery: ['cell', 'charger', 'power'],
+  magnet: ['compass', 'lodestone', 'iron'],
+  coin: ['quarter', 'token', 'penny'],
+  umbrella: ['parasol', 'canopy', 'raincoat'],
+  backpack: ['knapsack', 'satchel', 'rucksack'],
+  suitcase: ['luggage', 'trunk', 'briefcase'],
+  purse: ['handbag', 'clutch', 'satchel'],
+  belt: ['strap', 'buckle', 'sash'],
+  sock: ['stocking', 'hosiery', 'footwear'],
+  glove: ['mitten', 'gauntlet', 'mitt'],
+  scarf: ['shawl', 'wrap', 'muffler'],
+  pants: ['trousers', 'jeans', 'slacks'],
+  jeans: ['denim', 'trousers', 'pants'],
+  dress: ['gown', 'frock', 'garment'],
+  coat: ['jacket', 'overcoat', 'parka'],
+  ball: ['sphere', 'orb', 'globe'],
+  dice: ['cube', 'domino', 'die'],
+  violin: ['fiddle', 'cello', 'viola'],
+  drum: ['percussion', 'snare', 'timpani'],
+  flute: ['piccolo', 'woodwind', 'recorder'],
+  trumpet: ['horn', 'cornet', 'bugle'],
+  saxophone: ['horn', 'woodwind', 'clarinet'],
   car: ['automobile', 'vehicle', 'sedan'],
   truck: ['pickup', 'freight', 'vehicle'],
   bike: ['bicycle', 'cycling', 'pedal'],
@@ -274,27 +344,35 @@ export async function findNaturalSynonym(rawTarget: string): Promise<{
     };
   }
 
-  // Fast online fallback (650ms timeout): try strict synonyms first, then semantic "means like"
+  // Fast online fallback (650ms timeout): prefer noun/object synonyms (md=p -> tag 'n')
   for (const param of ['rel_syn', 'ml'] as const) {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 650);
       const res = await fetch(
-        `https://api.datamuse.com/words?${param}=${encodeURIComponent(target)}&max=6`,
+        `https://api.datamuse.com/words?${param}=${encodeURIComponent(target)}&md=p&max=12`,
         { signal: controller.signal }
       );
       clearTimeout(timer);
       if (res.ok) {
-        const data = (await res.json()) as Array<{ word: string }>;
-        const valid = data
-          .map((d) => d.word.toLowerCase().trim())
-          .filter(
-            (w) =>
-              w !== target &&
-              /^[a-z]{3,14}$/.test(w) &&
-              !w.includes(target) &&
-              !target.includes(w)
+        const data = (await res.json()) as Array<{ word: string; tags?: string[] }>;
+        const cleanEntries = data.filter((d) => {
+          const w = d.word.toLowerCase().trim();
+          return (
+            w !== target &&
+            /^[a-z]{3,14}$/.test(w) &&
+            !w.includes(target) &&
+            !target.includes(w)
           );
+        });
+        // Prioritize nouns so objects stay objects (never adjectives/verbs)
+        const nounFirst = [
+          ...cleanEntries.filter((d) => d.tags?.includes('n')),
+          ...cleanEntries.filter((d) => !d.tags?.includes('n')),
+        ];
+        const valid = Array.from(
+          new Set(nounFirst.map((d) => d.word.toLowerCase().trim()))
+        ).slice(0, 5);
         if (valid.length > 0) {
           return {
             original: target,
@@ -330,6 +408,40 @@ function findSubsequenceIndex(
     return i;
   }
   return -1;
+}
+
+/**
+ * Single-trigger mode: watches for `<objectWord> <triggerPhrase>` and grabs the
+ * meaningful object word immediately BEFORE the trigger word (skipping filler words).
+ */
+export function extractBeforeTrigger(
+  transcript: string,
+  endWord: string
+): string | null {
+  const words = cleanWord(transcript).split(/\s+/).filter(Boolean);
+  const endTokens = cleanWord(endWord).split(/\s+/).filter(Boolean);
+  if (!words.length || !endTokens.length) return null;
+
+  // Find the latest occurrence of endTokens that has at least 1 word before it
+  for (let i = words.length - endTokens.length; i >= 1; i--) {
+    let matchesEnd = true;
+    for (let j = 0; j < endTokens.length; j++) {
+      if (words[i + j] !== endTokens[j]) {
+        matchesEnd = false;
+        break;
+      }
+    }
+    if (!matchesEnd) continue;
+
+    // Walk backwards from right before the trigger to grab the object word
+    for (let k = i - 1; k >= 0; k--) {
+      const candidate = words[k];
+      if (!FILLER_WORDS.has(candidate) && candidate.length >= 2) {
+        return candidate;
+      }
+    }
+  }
+  return null;
 }
 
 /**

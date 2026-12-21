@@ -14,6 +14,7 @@ interface FakeGoogleViewProps {
   keyboardMicMode: boolean;
   dictationInputRef?: React.RefObject<HTMLInputElement | null>;
   onDictationValue?: (value: string) => void;
+  onSearchBoxVoiceTrigger?: () => void;
   triggeredSynonym?: string | null;
   onExitToHome: () => void;
 }
@@ -46,6 +47,7 @@ export function FakeGoogleView({
   keyboardMicMode,
   dictationInputRef,
   onDictationValue,
+  onSearchBoxVoiceTrigger,
   triggeredSynonym,
   onExitToHome,
 }: FakeGoogleViewProps) {
@@ -212,9 +214,10 @@ export function FakeGoogleView({
           </svg>
         </div>
 
-        {/* Authentic Mobile Google Search Pill */}
+        {/* Authentic Mobile Google Search Pill — tapping search box also arms/re-arms voice input */}
         <form
           onSubmit={handleSearchSubmit}
+          onClick={() => onSearchBoxVoiceTrigger?.()}
           className={`w-full max-w-[440px] h-[46px] rounded-full flex items-center px-3.5 gap-3 ${
             isDark
               ? 'bg-[#303134] border border-[#5f6368]/60 shadow-[0_1px_6px_rgba(0,0,0,0.35)]'

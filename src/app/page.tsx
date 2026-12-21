@@ -8,6 +8,7 @@ import {
   saveSettings,
 } from '@/lib/settings';
 import {
+  extractBeforeTrigger,
   extractBetweenTriggers,
   findNaturalSynonym,
   hasPendingStartTrigger,
@@ -126,6 +127,7 @@ export default function Page() {
   );
 
   const { status, lastTranscript, startListening, stopListening } = useSpeechTrigger({
+    triggerMode: settings.triggerMode,
     startWord: settings.startWord,
     endWord: settings.endWord,
     countdownSeconds: settings.countdownSeconds,
@@ -141,11 +143,10 @@ export default function Page() {
       setDebugHeard(rawText);
       if (!rawText) return;
 
-      const captured = extractBetweenTriggers(
-        rawText,
-        settings.startWord,
-        settings.endWord
-      );
+      const captured =
+        settings.triggerMode === 'end-only'
+          ? extractBeforeTrigger(rawText, settings.endWord)
+          : extractBetweenTriggers(rawText, settings.startWord, settings.endWord);
       if (captured) {
         keyboardTriggeredRef.current = true;
         setKeyboardStatus('triggered');
@@ -154,13 +155,16 @@ export default function Page() {
         return;
       }
 
-      if (hasPendingStartTrigger(rawText, settings.startWord, settings.endWord)) {
+      if (
+        settings.triggerMode === 'start-end' &&
+        hasPendingStartTrigger(rawText, settings.startWord, settings.endWord)
+      ) {
         setKeyboardStatus('pending_end');
       } else {
         setKeyboardStatus('listening');
       }
     },
-    [mode, settings.startWord, settings.endWord, handleTrigger]
+    [mode, settings.triggerMode, settings.startWord, settings.endWord, handleTrigger]
   );
 
   // Poll el.value every 120ms while in keyboard-mic mode so iOS IME dictation is NEVER missed
@@ -251,16 +255,29 @@ export default function Page() {
     }
   }, []);
 
+  const handleSearchBoxVoiceTrigger = useCallback(() => {
+    if (settings.micInputMode === 'keyboard-mic') {
+      keyboardTriggeredRef.current = false;
+      setKeyboardStatus('listening');
+      dictationInputRef.current?.focus();
+    } else {
+      startListening();
+    }
+  }, [settings.micInputMode, startListening]);
+
   if (!hydrated) {
     return <div className="pwa-fullbleed bg-black" />;
   }
 
   const isKeyboardMode = settings.micInputMode === 'keyboard-mic';
   const activeMicStatus = isKeyboardMode ? keyboardStatus : status;
-  const triggerTag = `"${settings.startWord}".."${settings.endWord}"`;
+  const triggerTag =
+    settings.triggerMode === 'end-only'
+      ? `before "${settings.endWord}"`
+      : `"${settings.startWord}".."${settings.endWord}"`;
   const liveDebugText = isKeyboardMode
-    ? `[kb:${activeMicStatus} ${triggerTag}] ${debugHeard || '(tap search bar -> mic)'}`
-    : `[web:${activeMicStatus} ${triggerTag}] ${lastTranscript || '(listening...)'}`;
+    ? `[kb:${activeMicStatus} | ${triggerTag}] ${debugHeard || '(tap search bar -> mic)'}`
+    : `[web:${activeMicStatus} | ${triggerTag}] ${lastTranscript || '(listening...)'}`;
 
   return (
     <div
@@ -291,6 +308,7 @@ export default function Page() {
               keyboardMicMode={isKeyboardMode}
               dictationInputRef={dictationInputRef}
               onDictationValue={checkDictationValue}
+              onSearchBoxVoiceTrigger={handleSearchBoxVoiceTrigger}
               triggeredSynonym={triggeredSynonym}
               onExitToHome={handleExitToHome}
             />
